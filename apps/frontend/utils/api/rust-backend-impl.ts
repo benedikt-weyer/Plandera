@@ -94,6 +94,8 @@ class RustBackendImpl implements BackendInterface {
   private subscriptions: Map<string, (payload: RealtimeMessage<any>) => void> = new Map();
   private authStateCallbacks: Set<(event: string, session: AuthSession | null) => void> = new Set();
   private wsReconnectAttempts = 0;
+  private wsAuthFailed = false;
+  private wsAuthRefreshAttempted = false;
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
 
@@ -122,6 +124,25 @@ class RustBackendImpl implements BackendInterface {
   }
 
   private restoreAuthToken(): void {
+    // Every sign-in stores the crypt key cookie alongside the tokens, but the
+    // cookie expires (30 days) while the tokens in localStorage do not. A
+    // session without its crypt key cannot decrypt anything, so drop it and
+    // let the user sign in again instead of restoring a half-dead session.
+    try {
+      if (!getStoredCryptKey()) {
+        const hasStoredToken =
+          !!localStorage.getItem('auth_token') || /auth_token=([^;]+)/.test(document.cookie);
+        if (hasStoredToken) {
+          console.warn('[RustBackend] Crypt key missing for stored session, clearing it');
+          this.clearAuthToken();
+          document.cookie = 'auth_token=;path=/;max-age=0';
+        }
+        return;
+      }
+    } catch (e) {
+      // localStorage/document might not be available in SSR
+    }
+
     // Try localStorage first
     try {
       const token = localStorage.getItem('auth_token');
@@ -376,8 +397,10 @@ class RustBackendImpl implements BackendInterface {
           // Handle auth responses
           if (message.type === 'auth_success') {
             console.log('[RustBackend] WebSocket authentication successful');
+            this.wsAuthRefreshAttempted = false;
           } else if (message.type === 'auth_error') {
             console.error('[RustBackend] WebSocket authentication failed:', message.message);
+            this.wsAuthFailed = true;
             this.ws?.close();
             return;
           }
@@ -391,6 +414,11 @@ class RustBackendImpl implements BackendInterface {
       this.ws.onclose = () => {
         console.log('[RustBackend] WebSocket disconnected');
         this.ws = null;
+        if (this.wsAuthFailed) {
+          this.wsAuthFailed = false;
+          void this.reconnectAfterAuthError();
+          return;
+        }
         this.scheduleReconnect();
       };
 
@@ -400,6 +428,25 @@ class RustBackendImpl implements BackendInterface {
     } catch (error) {
       console.error('[RustBackend] Failed to initialize WebSocket:', error);
       this.scheduleReconnect();
+    }
+  }
+
+  /**
+   * Retrying with a rejected (expired or revoked) token can never succeed, so
+   * refresh it first; a failed refresh signs the user out (see
+   * refreshAccessToken), which leaves no token and so no reconnect.
+   */
+  private async reconnectAfterAuthError(): Promise<void> {
+    if (this.wsAuthRefreshAttempted) {
+      console.error('[RustBackend] WebSocket still rejected after token refresh, giving up');
+      return;
+    }
+    this.wsAuthRefreshAttempted = true;
+
+    const refreshed = await this.refreshAccessToken();
+    if (refreshed && !this.ws) {
+      console.log('[RustBackend] Token refreshed, reconnecting WebSocket');
+      this.initWebSocket();
     }
   }
 

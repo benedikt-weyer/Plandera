@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { CanDoListPageService } from './scheduler-task-service';
 import { useEncryptionKey } from '@/hooks/cryptography/useEncryptionKey';
 import { ErrorProvider, useError } from '@/utils/context/ErrorContext';
 import { SchedulerPageService } from './scheduler-page-service';
 import { getDecryptedBackend } from '@/utils/api/decrypted-backend';
+import { getBackend } from '@/utils/api/backend-interface';
+import { useRouter } from 'next/navigation';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import {
   CanDoItemDecrypted,
@@ -44,14 +46,15 @@ function SchedulerPageContent() {
   const { setNavigateToTask } = useTaskNavigation();
   const { navigateToEvent: navigateToEventInCalendar } = useCalendar();
   const weekStartsOn = useWeekStartDay();
+  const router = useRouter();
 
-  // Initialize scheduler service (only in browser)
-  const [schedulerPageService] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return new SchedulerPageService(getDecryptedBackend());
-    }
-    return null;
-  });
+  // The decrypted backend needs the crypt key, so the services can only exist
+  // once it has loaded; creating them during the first render throws when the
+  // key cookie is gone and takes the whole page down.
+  const schedulerPageService = useMemo(
+    () => (encryptionKey ? new SchedulerPageService(getDecryptedBackend()) : null),
+    [encryptionKey]
+  );
 
   // Calendar state
   const [calendars, setCalendars] = useState<Calendar[]>([]);
@@ -67,13 +70,19 @@ function SchedulerPageContent() {
   const [isLoadingTasks, setIsLoadingTasks] = useState(false);
   const [isLoadingProjects, setIsLoadingProjects] = useState(false);
 
-  // Initialize can-do list service (only in browser)
-  const [canDoListPageService] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return new CanDoListPageService(getDecryptedBackend());
-    }
-    return null;
-  });
+  const canDoListPageService = useMemo(
+    () => (encryptionKey ? new CanDoListPageService(getDecryptedBackend()) : null),
+    [encryptionKey]
+  );
+
+  // Signed in but no crypt key: nothing can be decrypted, and only a fresh
+  // sign-in derives the key again. End the session and send the user there.
+  useEffect(() => {
+    if (isLoadingKey || encryptionKey) return;
+    void getBackend()
+      .auth.signOut()
+      .finally(() => router.replace('/sign-in'));
+  }, [isLoadingKey, encryptionKey, router]);
 
   // Store websocket subscriptions
   const subscriptionsRef = useRef<RealtimeSubscription[]>([]);
@@ -566,7 +575,6 @@ function SchedulerPageContent() {
   useEffect(() => {
     const loadCalendarData = async () => {
       if (!schedulerPageService) {
-        console.error('Scheduler page service not initialized');
         return;
       }
 
@@ -1434,14 +1442,8 @@ function SchedulerPageContent() {
   }
 
   if (!encryptionKey) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">Encryption key not available</p>
-          <p>Please refresh the page and try again.</p>
-        </div>
-      </div>
-    );
+    // The effect above signs out and redirects to /sign-in.
+    return <AppLoadingScreen message="Redirecting to sign in..." className="z-40" />;
   }
 
     // Create wrapper functions to match expected signatures
