@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Plandera (formerly Streamline Scheduler) is a self-hostable calendar/todo-list app with true end-to-end
 encryption. Frontend: Next.js 14+ / React 19 / TypeScript / Tailwind / shadcn-ui. Backend: Rust (Axum +
-SeaORM + PostgreSQL). Real-time sync via WebSocket.
+SeaORM + PostgreSQL). Real-time sync via WebSocket. E2EE via the e2ee-lib packages. No offline support
+yet: every read and write goes to the backend.
 
 ## Commands
 
@@ -26,7 +27,7 @@ test-be / test-fe               # test one side only
 logs / logs-be / logs-fe / logs-db / logs-follow
 ```
 
-### Frontend (`frontend/`, package manager is pnpm)
+### Frontend (`apps/frontend/`, package manager is pnpm)
 
 ```bash
 pnpm dev                        # next dev
@@ -36,7 +37,7 @@ pnpm test:watch
 pnpm exec jest test/path/to/file.test.ts   # single test file
 ```
 
-Test files live under `frontend/test/` (mirroring `app/`, `components/`, `utils/`), matched by
+Test files live under `apps/frontend/test/` (mirroring `app/`, `components/`, `utils/`), matched by
 `test/**/*.test.ts?(x)`, not colocated with source. `@/*` path alias maps to the frontend root.
 
 ### Backend (`apps/backend/`, Rust 2024 edition)
@@ -57,15 +58,30 @@ or copy `apps/backend/env.example` to `apps/backend/.env` for manual setup).
 ### Zero-knowledge encryption model
 
 The server never sees plaintext. Every user-data table (`calendar_events`, `can_do_list`, `projects`,
-`calendars`, `countdowns`, `user_settings`) stores only opaque `encrypted_data` + `iv` + `salt` columns
-(see `apps/backend/src/entities/`) — the Rust backend has no notion of an event's title, a task's due date,
-etc., it just stores and returns ciphertext blobs.
+`calendars`, `countdowns`, `user_settings`) stores only an opaque ciphertext (`algorithm`, `ciphertext_hex`,
+`nonce_hex`, `version`; see `apps/backend/src/entities/`) — the Rust backend has no notion of an event's
+title, a task's due date, etc., it just stores and returns ciphertext blobs.
 
-Client-side (`frontend/utils/cryptography/encryption.ts`): a master password is PBKDF2-derived into
-separate auth and encryption keys (different salts, `hashPasswordForAuth` vs `hashPasswordForEncryption`),
-AES-CBC encrypt/decrypt per record. The derived encryption key is cached in a cookie
-(`storeEncryptionKey`/`getStoredEncryptionKey`) so the master password itself is never persisted or sent
-to the server — losing it means losing access to the data (no server-side recovery is possible).
+Crypto comes from the published e2ee-lib packages `@e2ee-lib/e2ee-auth` and `@e2ee-lib/oqs-kek` (source:
+`/mnt/local-storage/git/libraries/e2ee-lib`), wrapped by `apps/frontend/utils/cryptography/encryption.ts`;
+both are listed in `transpilePackages` in `apps/frontend/next.config.ts` because they ship TypeScript source.
+
+- **Credentials**: on login the client fetches the account's salt (`/api/auth/salt`), then
+  `deriveCredentials(email, password, salt)` runs Argon2id (libsodium) to get a `cryptKey`; an `authKey`
+  derived from it is what the server checks, so the password itself is never sent.
+- **KEK**: `deriveKekKeyPair(cryptKey)` deterministically derives an ML-KEM-768 key pair; its public key
+  is registered with the server (`kek_metadata` table).
+- **Per-record DEK**: `encryptJsonForRecipients` encrypts each record's JSON with a fresh DEK
+  (XSalsa20-Poly1305) and wraps that DEK with ML-KEM for every recipient principal. Wrapped DEKs live in the
+  shared `deks` table, one row per (resource, principal). A recipient is the user or one of their
+  **API users** (`api_users` table: secondary principals with their own KEK, granted access to a record by
+  re-wrapping its DEK with `rewrapDekForRecipient`).
+- **Session**: the `cryptKey` is cached in a `cryptKey` cookie (`storeCryptKey` / `getStoredCryptKey`, 30
+  days). When it is gone or expired the app signs out. Losing the password means losing the data; there is
+  no server-side recovery.
+
+`encryptBlobWithPassword` / `decryptBlobWithPassword` in the same file are unrelated to account E2EE: plain
+Web Crypto PBKDF2 + AES-GCM for password-protected export files.
 
 ### Frontend API layering
 
@@ -79,14 +95,14 @@ Three layers, each with its own interface — when adding a new resource type, a
    can differ per deployment without a rebuild.
 3. `utils/api/decrypted-backend-impl.ts` — `DecryptedBackendImpl`: wraps a `BackendInterface` and exposes
    `DecryptedBackendInterface`, encrypting requests / decrypting responses transparently. Feature code
-   (services in `frontend/services/*`, components) is written against the decrypted interface and should
-   never see ciphertext.
+   (services in `apps/frontend/services/*`, components) is written against the decrypted interface and
+   should never see ciphertext.
 
-`frontend/services/*` (calendar, calendar-events, projects, tasks) sit above the decrypted backend and
+`apps/frontend/services/*` (calendar, calendar-events, projects, tasks) sit above the decrypted backend and
 hold feature-level logic (sorting, recurrence expansion, validation) — this is the layer components call
 into, not the backend interfaces directly.
 
-State: Zustand stores in `frontend/stores/` hold local UI/session state (current calendar week,
+State: Zustand stores in `apps/frontend/stores/` hold local UI/session state (current calendar week,
 highlighted event, settings, task-navigation); they are not the source of truth for persisted data, which
 flows through the API layers above and is kept in sync via WebSocket push.
 

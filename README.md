@@ -20,13 +20,13 @@ Streamline Scheduler is an open source self-hostable calendar-todolist combo wit
 - **Frontend**: Next.js 14+ with React 19, TypeScript, Tailwind CSS, shadcn/ui components
 - **Backend**: Rust with Axum framework, SeaORM, PostgreSQL
 - **Real-time**: WebSocket implementation for instant synchronization
-- **Security**: Client-side encryption with crypto-js and PBKDF2 key derivation
+- **Security**: Client-side end-to-end encryption with the [e2ee-lib](https://github.com/benedikt-weyer/e2ee-lib) packages (Argon2id key derivation, ML-KEM-768 key wrapping)
 - **Package Manager**: pnpm
 - **Development**: Nix flake dev shell, Docker Compose for local development
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14+, React 19, TypeScript, Tailwind CSS, shadcn/ui, crypto-js, @dnd-kit
+- **Frontend**: Next.js 14+, React 19, TypeScript, Tailwind CSS, shadcn/ui, @e2ee-lib/e2ee-auth, @e2ee-lib/oqs-kek, @dnd-kit
 - **Backend**: Rust, Axum, SeaORM, PostgreSQL, JWT authentication, WebSocket support
 - **Development**: Nix flake dev shell, Docker, pnpm
 - **Security**: End-to-end encryption, client-side key derivation
@@ -131,9 +131,9 @@ JWT_SECRET=your-super-secret-jwt-token-with-at-least-32-characters-long
 
 ### Security Features
 
-- **End-to-End Encryption**: All sensitive data is encrypted client-side using AES-CBC
-- **Master Password**: Users provide a master password for key derivation (never sent to server)
-- **PBKDF2 Key Derivation**: Strong key derivation with 10,000 iterations
+- **End-to-End Encryption**: Every record is encrypted client-side with its own random data key (XSalsa20-Poly1305)
+- **Post-Quantum Key Wrapping**: Each record's data key is wrapped with ML-KEM-768 for every principal allowed to read it (the user and any API users they grant access)
+- **Password Never Sent**: Keys are derived from the password in the browser with Argon2id; the server only checks a derived auth key
 - **Zero Knowledge**: Server never has access to unencrypted user data
 - **JWT Authentication**: Secure token-based authentication
 - **Row Level Security**: Application-level data isolation
