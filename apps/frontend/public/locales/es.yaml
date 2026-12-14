@@ -31,6 +31,12 @@ navbar:
   backToScheduler: Volver al Programador
   toggleMenu: Alternar menú de navegación
 
+offline:
+  offline: Sin conexión
+  offlinePending: "Sin conexión: {count} cambios pendientes"
+  syncing: "Sincronizando {count} cambios"
+  rejected: "{count} cambios hechos sin conexión no se pudieron guardar y se descartaron."
+
 auth:
   signIn: Iniciar Sesión
   signOut: Cerrar Sesión

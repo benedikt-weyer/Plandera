@@ -6,6 +6,8 @@ use crate::{entities::projects, models::WrappedDekPayload};
 
 #[derive(Debug, Deserialize)]
 pub struct CreateProjectRequest {
+    /// Client-chosen id, so a record created offline keeps it when synced. A new one is generated when absent.
+    pub id: Option<Uuid>,
     pub algorithm: String,
     pub ciphertext_hex: String,
     pub nonce_hex: String,

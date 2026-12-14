@@ -124,7 +124,33 @@ pub async fn create_project(
     )?;
     dek_support::require_wraps(&request.wrapped_deks)?;
 
+    if let Some(id) = request.id {
+        if let Some(existing) = Projects::find_by_id(id)
+            .filter(projects::Column::UserId.eq(authenticated_user.owner_user_id))
+            .one(&app_state.db.connection)
+            .await
+            .map_err(|e| crate::errors::AppError::Database(e.into()))?
+        {
+            // A replayed create (the client never saw the first response): answer it again.
+            let mut response: ProjectResponse = existing.into();
+            response.wrapped_dek = dek_support::attach_current_wrap(
+                &app_state.db.connection,
+                id,
+                authenticated_user.principal_id,
+            )
+            .await?;
+            return Ok(Json(ApiResponse::with_message(
+                response,
+                "Project already exists",
+            )));
+        }
+        dek_support::ensure_resource_id_unused(&app_state.db.connection, id).await?;
+    }
+
     let mut project_active = projects::ActiveModel::new();
+    if let Some(id) = request.id {
+        project_active.id = Set(id);
+    }
     project_active.user_id = Set(authenticated_user.owner_user_id);
     project_active.algorithm = Set(request.algorithm);
     project_active.ciphertext_hex = Set(request.ciphertext_hex);

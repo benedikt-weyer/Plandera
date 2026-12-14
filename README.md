@@ -11,6 +11,7 @@ Streamline Scheduler is an open source self-hostable calendar-todolist combo wit
 - 🏠 **Easy Self-Hosting** - Simple deployment options for personal or team use
 - 🎨 **Modern UI** - Beautiful, responsive interface built with Next.js, React, and shadcn/ui
 - ⚡ **Real-time Sync** - WebSocket-based real-time updates across all devices
+- 📴 **Works Offline** - Keeps an encrypted local copy; changes made offline are sent when you are back online
 - 🌙 **Dark Mode** - Full dark/light theme support
 - 🗂️ **Project Organization** - Hierarchical project structure with drag-and-drop reordering
 
@@ -20,6 +21,7 @@ Streamline Scheduler is an open source self-hostable calendar-todolist combo wit
 - **Frontend**: Next.js 14+ with React 19, TypeScript, Tailwind CSS, shadcn/ui components
 - **Backend**: Rust with Axum framework, SeaORM, PostgreSQL
 - **Real-time**: WebSocket implementation for instant synchronization
+- **Offline**: Encrypted local copy in IndexedDB and a queue of offline changes ([@e2ee-lib/offline-provider](https://github.com/benedikt-weyer/e2ee-lib)), plus a service worker for the app shell
 - **Security**: Client-side end-to-end encryption with the [e2ee-lib](https://github.com/benedikt-weyer/e2ee-lib) packages (Argon2id key derivation, ML-KEM-768 key wrapping)
 - **Package Manager**: pnpm
 - **Development**: Nix flake dev shell, Docker Compose for local development

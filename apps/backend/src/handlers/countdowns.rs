@@ -120,7 +120,33 @@ pub async fn create_countdown(
     )?;
     dek_support::require_wraps(&request.wrapped_deks)?;
 
+    if let Some(id) = request.id {
+        if let Some(existing) = Countdowns::find_by_id(id)
+            .filter(countdowns::Column::UserId.eq(authenticated_user.owner_user_id))
+            .one(&app_state.db.connection)
+            .await
+            .map_err(|e| crate::errors::AppError::Database(e.into()))?
+        {
+            // A replayed create (the client never saw the first response): answer it again.
+            let mut response: CountdownResponse = existing.into();
+            response.wrapped_dek = dek_support::attach_current_wrap(
+                &app_state.db.connection,
+                id,
+                authenticated_user.principal_id,
+            )
+            .await?;
+            return Ok(Json(ApiResponse::with_message(
+                response,
+                "Countdown already exists",
+            )));
+        }
+        dek_support::ensure_resource_id_unused(&app_state.db.connection, id).await?;
+    }
+
     let mut countdown_active = countdowns::ActiveModel::new();
+    if let Some(id) = request.id {
+        countdown_active.id = Set(id);
+    }
     countdown_active.user_id = Set(authenticated_user.owner_user_id);
     countdown_active.event_id = Set(request.event_id);
     countdown_active.algorithm = Set(request.algorithm);

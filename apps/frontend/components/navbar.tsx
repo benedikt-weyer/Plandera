@@ -12,6 +12,7 @@ import { useSchedulerNav } from '@/contexts/scheduler-nav-context';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import { getBackend } from '@/utils/api/backend-interface';
 import { AuthUser } from '@/utils/api/types';
+import { OfflineIndicator } from '@/components/offline-indicator';
 
 interface MobileNavbarProps {
   themeSwitcher: React.ReactNode;
@@ -117,6 +118,8 @@ export function Navbar({ themeSwitcher, authComponent }: Readonly<MobileNavbarPr
             </Button>
           </Link>
           
+          <OfflineIndicator />
+
           {/* Desktop only - theme switcher and auth */}
           <div className="hidden md:flex items-center gap-2 md:gap-4">
             {themeSwitcher}

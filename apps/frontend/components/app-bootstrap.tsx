@@ -27,6 +27,15 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
     setIsMounted(true);
   }, []);
 
+  // Keeps the app shell available offline (see public/sw.js). Not in
+  // development, where a cached shell would fight hot reloading.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.warn("Service worker registration failed:", error);
+    });
+  }, []);
+
   const isAppReady = isMounted && !isLanguageLoading && !isSettingsLoading;
 
   useEffect(() => {

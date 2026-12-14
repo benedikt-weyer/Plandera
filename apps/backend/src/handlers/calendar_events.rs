@@ -95,7 +95,33 @@ pub async fn create_event(
     )?;
     dek_support::require_wraps(&request.wrapped_deks)?;
 
+    if let Some(id) = request.id {
+        if let Some(existing) = CalendarEvents::find_by_id(id)
+            .filter(calendar_events::Column::UserId.eq(authenticated_user.owner_user_id))
+            .one(&app_state.db.connection)
+            .await
+            .map_err(|e| crate::errors::AppError::Database(e.into()))?
+        {
+            // A replayed create (the client never saw the first response): answer it again.
+            let mut response: CalendarEventResponse = existing.into();
+            response.wrapped_dek = dek_support::attach_current_wrap(
+                &app_state.db.connection,
+                id,
+                authenticated_user.principal_id,
+            )
+            .await?;
+            return Ok(Json(ApiResponse::with_message(
+                response,
+                "Calendar event already exists",
+            )));
+        }
+        dek_support::ensure_resource_id_unused(&app_state.db.connection, id).await?;
+    }
+
     let mut event_active = calendar_events::ActiveModel::new();
+    if let Some(id) = request.id {
+        event_active.id = Set(id);
+    }
     event_active.user_id = Set(authenticated_user.owner_user_id);
     event_active.algorithm = Set(request.algorithm);
     event_active.ciphertext_hex = Set(request.ciphertext_hex);

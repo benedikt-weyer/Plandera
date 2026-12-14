@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Plandera (formerly Streamline Scheduler) is a self-hostable calendar/todo-list app with true end-to-end
 encryption. Frontend: Next.js 14+ / React 19 / TypeScript / Tailwind / shadcn-ui. Backend: Rust (Axum +
-SeaORM + PostgreSQL). Real-time sync via WebSocket. E2EE via the e2ee-lib packages. No offline support
-yet: every read and write goes to the backend.
+SeaORM + PostgreSQL). Real-time sync via WebSocket. E2EE via the e2ee-lib packages. Works offline: a local
+ciphertext copy plus a write outbox (see "Offline layer").
 
 ## Commands
 
@@ -85,7 +85,8 @@ Web Crypto PBKDF2 + AES-GCM for password-protected export files.
 
 ### Frontend API layering
 
-Three layers, each with its own interface — when adding a new resource type, all three need updating:
+Three layers, each with its own interface, plus the offline wrapper — when adding a new resource type, all
+four need updating:
 
 1. `utils/api/backend-interface.ts` — `BackendInterface`: transport contract, only deals in `*Encrypted`
    payloads (e.g. `CalendarEventEncrypted`).
@@ -93,6 +94,8 @@ Three layers, each with its own interface — when adding a new resource type, a
    `/ws` WebSocket, talking to the Rust backend. URLs are resolved at runtime from `/api/config`
    (`utils/api/init.ts`) rather than baked in at build time, so a container's `NEXT_PUBLIC_BACKEND_URL`
    can differ per deployment without a rebuild.
+2b. `utils/api/offline-backend-impl.ts` — `OfflineBackendImpl`: also a `BackendInterface`, wrapping
+   `RustBackendImpl` (wired up in `utils/api/init.ts`). See "Offline layer" below.
 3. `utils/api/decrypted-backend-impl.ts` — `DecryptedBackendImpl`: wraps a `BackendInterface` and exposes
    `DecryptedBackendInterface`, encrypting requests / decrypting responses transparently. Feature code
    (services in `apps/frontend/services/*`, components) is written against the decrypted interface and
@@ -105,6 +108,35 @@ into, not the backend interfaces directly.
 State: Zustand stores in `apps/frontend/stores/` hold local UI/session state (current calendar week,
 highlighted event, settings, task-navigation); they are not the source of truth for persisted data, which
 flows through the API layers above and is kept in sync via WebSocket push.
+
+### Offline layer
+
+`OfflineBackendImpl` sits between `DecryptedBackendImpl` and `RustBackendImpl`, so everything it keeps is
+ciphertext. It uses `OfflineRecordStore` from `@e2ee-lib/offline-provider/records/web` (IndexedDB database
+`plandera-offline`, one collection per backend table).
+
+- **Reads** go to the server and are copied locally; when the server can't be reached they are answered
+  from the copy, sorted the way the server sorts.
+- **Writes** go straight to the server while it answers and nothing is queued. Otherwise they are applied
+  to the local copy (an optimistic encrypted record, readable through the current principal's wrap from
+  `wrapped_deks`) and queued. `sync()` replays the queue in order when the browser comes back online,
+  every 30 s while changes wait, and at startup; then it pulls every collection again.
+- **Ids are chosen on the client** (`generateRecordId`), sent as `id` in every create, so records made
+  offline keep their id and can be referenced right away. The backend's create handlers accept an optional
+  `id`: a replay of the same create returns the existing record, an id used by any other resource gets 409
+  (`dek_support::ensure_resource_id_unused`).
+- **Errors**: `isOfflineError` (no response, or 502/503/504) keeps a change queued; any other error means the
+  server refused it, and it is dropped and counted in `lastRejected` (the navbar's `OfflineIndicator`
+  toasts it).
+- **Deletes** mirror the server's cascades locally (a project's sub-projects; its tasks are deleted when
+  recursive or move to the inbox; an event's countdowns).
+- `getStatus()` / `subscribeStatus()` (hook `hooks/useOfflineStatus.ts`) expose `isOnline`,
+  `pendingChanges` and `syncVersion`; `app/page.tsx` reloads its data when `syncVersion` changes.
+- The copy belongs to one account (meta key `owner`) and is cleared on sign-out, after one last sync.
+- API users and data import/export stay online-only.
+
+`public/sw.js` (registered in production by `components/app-bootstrap.tsx`) caches the app shell so the app
+also opens offline; it never touches `/api/*` (except `/api/config`) or `/ws`.
 
 ### Backend request flow
 

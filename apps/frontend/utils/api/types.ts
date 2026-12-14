@@ -144,6 +144,8 @@ export interface TaskExecutionConstraints {
 
 
 export interface CreateCanDoItemRequest {
+  /** Client-chosen id (see OfflineBackendImpl); the server generates one when absent. */
+  id?: string;
   project_id?: string;
   algorithm: string;
   ciphertext_hex: string;
@@ -237,6 +239,8 @@ export interface ProjectDecrypted {
 
 
 export interface CreateProjectRequest {
+  /** Client-chosen id (see OfflineBackendImpl); the server generates one when absent. */
+  id?: string;
   display_order: number;
   is_collapsed?: boolean;
   parent_id?: string;
@@ -311,6 +315,8 @@ export interface CalendarDecrypted {
 
 
 export interface CreateCalendarRequest {
+  /** Client-chosen id (see OfflineBackendImpl); the server generates one when absent. */
+  id?: string;
   algorithm: string;
   ciphertext_hex: string;
   nonce_hex: string;
@@ -385,6 +391,8 @@ export interface CalendarEventDecrypted {
 
 
 export interface CreateCalendarEventRequest {
+  /** Client-chosen id (see OfflineBackendImpl); the server generates one when absent. */
+  id?: string;
   algorithm: string;
   ciphertext_hex: string;
   nonce_hex: string;
@@ -457,6 +465,8 @@ export interface CountdownDecrypted {
 }
 
 export interface CreateCountdownRequest {
+  /** Client-chosen id (see OfflineBackendImpl); the server generates one when absent. */
+  id?: string;
   event_id: string;
   algorithm: string;
   ciphertext_hex: string;

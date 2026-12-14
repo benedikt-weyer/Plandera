@@ -6,6 +6,8 @@ use crate::{entities::can_do_list, models::WrappedDekPayload};
 
 #[derive(Debug, Deserialize)]
 pub struct CreateCanDoItemRequest {
+    /// Client-chosen id, so a record created offline keeps it when synced. A new one is generated when absent.
+    pub id: Option<Uuid>,
     pub project_id: Option<Uuid>,
     pub algorithm: String,
     pub ciphertext_hex: String,

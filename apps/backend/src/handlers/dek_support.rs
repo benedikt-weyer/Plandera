@@ -3,13 +3,13 @@
 //! ciphertext columns.
 
 use chrono::{DateTime, FixedOffset};
-use sea_orm::ConnectionTrait;
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use uuid::Uuid;
 
 use crate::{
     deks,
     entities::deks as deks_entity,
-    errors::Result,
+    errors::{AppError, Result},
     models::{EncryptedPayload, WrappedDekPayload, map_wrapped_deks, validate_encrypted_payload},
 };
 
@@ -103,5 +103,26 @@ pub fn require_wraps(payloads: &[WrappedDekPayload]) -> Result<()> {
         ));
     }
 
+    Ok(())
+}
+
+/// Refuses a client-chosen id for a new resource when any resource already
+/// uses it. Every resource has at least one wrap in the shared `deks` table,
+/// so one look there covers every resource table and every owner.
+pub async fn ensure_resource_id_unused<C>(db: &C, resource_id: Uuid) -> Result<()>
+where
+    C: ConnectionTrait,
+{
+    let used = deks_entity::Entity::find()
+        .filter(deks_entity::Column::ResourceId.eq(resource_id))
+        .count(db)
+        .await
+        .map_err(|e| AppError::Database(e.into()))?;
+
+    if used > 0 {
+        return Err(AppError::Conflict(format!(
+            "The id {resource_id} is already in use"
+        )));
+    }
     Ok(())
 }

@@ -450,6 +450,14 @@ class RustBackendImpl implements BackendInterface {
     }
   }
 
+  /** Reconnects the realtime WebSocket after it gave up, e.g. once the network is back. */
+  reconnectRealtime(): void {
+    this.wsReconnectAttempts = 0;
+    if (!this.ws) {
+      void this.initWebSocket();
+    }
+  }
+
   private scheduleReconnect(): void {
     if (this.wsReconnectAttempts >= this.maxReconnectAttempts) {
       console.error('[RustBackend] Max WebSocket reconnection attempts reached');
@@ -493,7 +501,8 @@ class RustBackendImpl implements BackendInterface {
           table: message.table,
           commit_timestamp: new Date().toISOString(),
           new: message.event_type === 'DELETE' ? undefined : message.data,
-          old: message.event_type === 'DELETE' ? message.data : undefined,
+          // The backend sends no data with a DELETE, only the record id.
+          old: message.event_type === 'DELETE' ? (message.data ?? (message.record_id ? { id: message.record_id } : undefined)) : undefined,
         };
         console.log(`[RustBackend] Calling subscription callback with:`, realtimeMessage);
         callback(realtimeMessage);
@@ -816,12 +825,12 @@ class RustBackendImpl implements BackendInterface {
       });
     },
 
-    delete: async (id: string): Promise<{ error: string | null }> => {
+    delete: async (id: string): Promise<{ error: string | null; status?: number | null }> => {
       try {
         await this.makeRequest(`/api/auth/api-users/${id}`, { method: 'DELETE' });
         return { error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Failed to delete api user' };
+        return { status: error instanceof ApiError ? error.status : undefined, error: error instanceof Error ? error.message : 'Failed to delete api user' };
       }
     },
 
@@ -872,14 +881,14 @@ class RustBackendImpl implements BackendInterface {
       });
     },
 
-    delete: async (id: string): Promise<{ error: string | null }> => {
+    delete: async (id: string): Promise<{ error: string | null; status?: number | null }> => {
       try {
         await this.makeRequest(`/api/can-do-list/${id}`, {
           method: 'DELETE',
         });
         return { error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Failed to delete item' };
+        return { status: error instanceof ApiError ? error.status : undefined, error: error instanceof Error ? error.message : 'Failed to delete item' };
       }
     },
 
@@ -922,7 +931,7 @@ class RustBackendImpl implements BackendInterface {
       });
     },
 
-    delete: async (id: string, options?: { recursive?: boolean }): Promise<{ error: string | null }> => {
+    delete: async (id: string, options?: { recursive?: boolean }): Promise<{ error: string | null; status?: number | null }> => {
       try {
         const query = options?.recursive ? '?recursive=true' : '';
         await this.makeRequest(`/api/projects/${id}${query}`, {
@@ -930,7 +939,7 @@ class RustBackendImpl implements BackendInterface {
         });
         return { error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Failed to delete project' };
+        return { status: error instanceof ApiError ? error.status : undefined, error: error instanceof Error ? error.message : 'Failed to delete project' };
       }
     },
 
@@ -972,14 +981,14 @@ class RustBackendImpl implements BackendInterface {
       });
     },
 
-    delete: async (id: string): Promise<{ error: string | null }> => {
+    delete: async (id: string): Promise<{ error: string | null; status?: number | null }> => {
       try {
         await this.makeRequest(`/api/calendars/${id}`, {
           method: 'DELETE',
         });
         return { error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Failed to delete calendar' };
+        return { status: error instanceof ApiError ? error.status : undefined, error: error instanceof Error ? error.message : 'Failed to delete calendar' };
       }
     },
 
@@ -1036,14 +1045,14 @@ class RustBackendImpl implements BackendInterface {
       });
     },
 
-    delete: async (id: string): Promise<{ error: string | null }> => {
+    delete: async (id: string): Promise<{ error: string | null; status?: number | null }> => {
       try {
         await this.makeRequest(`/api/calendar-events/${id}`, {
           method: 'DELETE',
         });
         return { error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Failed to delete event' };
+        return { status: error instanceof ApiError ? error.status : undefined, error: error instanceof Error ? error.message : 'Failed to delete event' };
       }
     },
 
@@ -1079,14 +1088,14 @@ class RustBackendImpl implements BackendInterface {
       });
     },
 
-    delete: async (id: string): Promise<{ error: string | null }> => {
+    delete: async (id: string): Promise<{ error: string | null; status?: number | null }> => {
       try {
         await this.makeRequest(`/api/countdowns/${id}`, {
           method: 'DELETE',
         });
         return { error: null };
       } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Failed to delete countdown' };
+        return { status: error instanceof ApiError ? error.status : undefined, error: error instanceof Error ? error.message : 'Failed to delete countdown' };
       }
     },
 

@@ -307,7 +307,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           callback({
             ...payload,
             new: payload.new ? await this.decryptCanDoItem(payload.new) : undefined,
-            old: payload.old ? await this.decryptCanDoItem(payload.old) : undefined,
+            old: payload.old ? await this.decryptCanDoItem(payload.old).catch(() => ({ id: payload.old!.id }) as never) : undefined,
           });
         })();
       });
@@ -389,7 +389,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           callback({
             ...payload,
             new: payload.new ? await this.decryptProject(payload.new) : undefined,
-            old: payload.old ? await this.decryptProject(payload.old) : undefined,
+            old: payload.old ? await this.decryptProject(payload.old).catch(() => ({ id: payload.old!.id }) as never) : undefined,
           });
         })();
       });
@@ -472,7 +472,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           callback({
             ...payload,
             new: payload.new ? await this.decryptCalendar(payload.new) : undefined,
-            old: payload.old ? await this.decryptCalendar(payload.old) : undefined,
+            old: payload.old ? await this.decryptCalendar(payload.old).catch(() => ({ id: payload.old!.id }) as never) : undefined,
           });
         })();
       });
@@ -594,7 +594,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           callback({
             ...payload,
             new: payload.new ? await this.decryptCalendarEvent(payload.new) : undefined,
-            old: payload.old ? await this.decryptCalendarEvent(payload.old) : undefined,
+            old: payload.old ? await this.decryptCalendarEvent(payload.old).catch(() => ({ id: payload.old!.id }) as never) : undefined,
           });
         })();
       });
@@ -675,7 +675,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           callback({
             ...payload,
             new: payload.new ? await this.decryptCountdown(payload.new) : undefined,
-            old: payload.old ? await this.decryptCountdown(payload.old) : undefined,
+            old: payload.old ? await this.decryptCountdown(payload.old).catch(() => ({ id: payload.old!.id }) as never) : undefined,
           });
         })();
       });

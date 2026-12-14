@@ -24,6 +24,8 @@ import { LayoutList, Calendar as CalendarIcon, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group';
 import { cn } from '@/lib/shadcn-utils';
+import { offlineBackend } from '@/utils/api/init';
+import { useOfflineStatus } from '@/hooks/useOfflineStatus';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { toast } from 'sonner';
 import { useSchedulerNav } from '@/contexts/scheduler-nav-context';
@@ -87,6 +89,9 @@ function SchedulerPageContent() {
   // Store websocket subscriptions
   const subscriptionsRef = useRef<RealtimeSubscription[]>([]);
 
+  // Raised after a sync that may have changed data (back online, offline changes sent): reload then.
+  const { syncVersion } = useOfflineStatus();
+
   // Load can-do list data when encryption key becomes available
   useEffect(() => {
     const loadCanDoListData = async () => {
@@ -113,7 +118,7 @@ function SchedulerPageContent() {
     };
 
     loadCanDoListData();
-  }, [encryptionKey, canDoListPageService, setError]);
+  }, [encryptionKey, canDoListPageService, setError, syncVersion]);
 
   // Set up websocket subscriptions for real-time updates
   useEffect(() => {
@@ -589,9 +594,17 @@ function SchedulerPageContent() {
         const { data: countdownData } = await backend.countdowns.getAll();
         setCountdowns(countdownData);
         
-        // Load ICS events
-        const icsEventsData = await schedulerPageService.fetchAllICSEvents(calendars);
-        setIcsEvents(icsEventsData);
+        // Load ICS events. Their feeds are external and unreachable offline;
+        // the rest of the calendar still works then, so don't report it.
+        try {
+          const icsEventsData = await schedulerPageService.fetchAllICSEvents(calendars);
+          setIcsEvents(icsEventsData);
+        } catch (icsError) {
+          if (offlineBackend.getStatus().isOnline && navigator.onLine) {
+            throw icsError;
+          }
+          console.warn('ICS feeds not loaded while offline:', icsError);
+        }
       } catch (error) {
         console.error('Failed to load calendar data:', error);
         setError('Failed to load calendar data');
@@ -601,7 +614,7 @@ function SchedulerPageContent() {
     };
     
     loadCalendarData();
-  }, [schedulerPageService, setError]);
+  }, [schedulerPageService, setError, syncVersion]);
 
   const handleCreateCountdown = useCallback(async (
     input: { eventId: string; target: 'start' | 'end'; taskId?: string },

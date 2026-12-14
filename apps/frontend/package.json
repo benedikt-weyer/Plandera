@@ -26,6 +26,7 @@
     "@radix-ui/react-tabs": "^1.1.12",
     "@radix-ui/react-tooltip": "^1.2.6",
     "@e2ee-lib/e2ee-auth": "0.2.0",
+    "@e2ee-lib/offline-provider": "0.3.1",
     "@e2ee-lib/oqs-kek": "0.2.0",
     "autoprefixer": "10.4.20",
     "class-variance-authority": "^0.7.0",

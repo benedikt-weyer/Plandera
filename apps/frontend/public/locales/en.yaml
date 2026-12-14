@@ -31,6 +31,12 @@ navbar:
   backToScheduler: Back to Scheduler
   toggleMenu: Toggle navigation menu
 
+offline:
+  offline: Offline
+  offlinePending: "Offline: {count} changes waiting"
+  syncing: "Syncing {count} changes"
+  rejected: "{count} changes made offline could not be saved and were discarded."
+
 auth:
   signIn: Sign In
   signOut: Sign Out

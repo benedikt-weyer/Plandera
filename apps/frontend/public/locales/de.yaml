@@ -31,6 +31,12 @@ navbar:
   backToScheduler: Zurück zum Scheduler
   toggleMenu: Navigationsmenü umschalten
 
+offline:
+  offline: Offline
+  offlinePending: "Offline: {count} Änderungen ausstehend"
+  syncing: "{count} Änderungen werden synchronisiert"
+  rejected: "{count} offline gemachte Änderungen konnten nicht gespeichert werden und wurden verworfen."
+
 auth:
   signIn: Anmelden
   signOut: Abmelden

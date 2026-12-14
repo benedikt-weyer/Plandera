@@ -20,6 +20,9 @@ pub enum AppError {
     #[error("Not found: {0}")]
     NotFound(String),
 
+    #[error("Conflict: {0}")]
+    Conflict(String),
+
     #[error("JWT error: {0}")]
     Jwt(#[from] jsonwebtoken::errors::Error),
 
@@ -43,6 +46,7 @@ impl IntoResponse for AppError {
             AppError::Auth(_) => (StatusCode::UNAUTHORIZED, "Authentication failed"),
             AppError::Validation(_) => (StatusCode::BAD_REQUEST, "Validation failed"),
             AppError::NotFound(_) => (StatusCode::NOT_FOUND, "Resource not found"),
+            AppError::Conflict(_) => (StatusCode::CONFLICT, "Resource already exists"),
             AppError::Jwt(_) => (StatusCode::UNAUTHORIZED, "Invalid token"),
             AppError::Serialization(_) => (StatusCode::BAD_REQUEST, "Invalid data format"),
             AppError::SeaOrm(ref err) => {
