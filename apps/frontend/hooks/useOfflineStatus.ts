@@ -11,6 +11,7 @@ const SERVER_STATUS: OfflineSyncStatus = {
   pendingChanges: 0,
   syncVersion: 0,
   lastRejected: 0,
+  lastSyncAt: null,
 };
 
 /** Connection and sync state of the offline layer; re-renders when it changes. */

@@ -10,6 +10,7 @@ import { DeleteSection } from './delete-section';
 import { FixSection } from './fix-section';
 import { PreferencesSection } from './preferences-section';
 import { ApiUsersSection } from './api-users-section';
+import { StatusSection } from './status-section';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export function SettingsMain() {
@@ -41,10 +42,11 @@ export function SettingsMain() {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="preferences" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="preferences">{t('settings.preferences')}</TabsTrigger>
           <TabsTrigger value="apiUsers">API Users</TabsTrigger>
           <TabsTrigger value="data">{t('settings.dataManagement')}</TabsTrigger>
+          <TabsTrigger value="status">{t('settings.status')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="preferences" className="space-y-4">
@@ -60,6 +62,10 @@ export function SettingsMain() {
           <ImportSection encryptionKey={encryptionKey} />
           <FixSection encryptionKey={encryptionKey} />
           <DeleteSection />
+        </TabsContent>
+
+        <TabsContent value="status" className="space-y-4">
+          <StatusSection />
         </TabsContent>
       </Tabs>
     </div>

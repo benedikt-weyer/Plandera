@@ -191,6 +191,26 @@ calendar:
 
 settings:
   settings: Settings
+  status: Status
+  statusDesc: Connection to the server, and whether this device and the server hold the same data
+  statusOnline: Online
+  statusOnlineDesc: Connected to the server. Changes are saved there right away.
+  statusOffline: Offline
+  statusOfflineDesc: The server can't be reached. You can keep working; changes are kept on this device and sent when the connection is back.
+  statusSynced: Fully synced
+  statusSyncedDesc: This device and the server hold the same data.
+  statusSyncing: Syncing...
+  statusSyncingDesc: Sending changes and fetching the latest data from the server.
+  statusPending: "{count} changes waiting to be sent"
+  statusPendingOnlineDesc: They are being sent to the server.
+  statusPendingOfflineDesc: They are kept on this device and sent when the connection is back.
+  statusNothingPending: No changes waiting
+  statusNothingPendingDesc: Everything you changed has reached the server. Changes made on other devices arrive when you are back online.
+  statusNotYetSynced: Not synced yet
+  statusNotYetSyncedDesc: The first sync of this session hasn't finished yet.
+  statusLastSynced: "Last synced {time}"
+  statusNeverSynced: Not synced yet in this session
+  statusSyncNow: Sync now
   preferences: Preferences
   preferencesDesc: Customize how the application behaves
   dataManagement: Data Management

@@ -191,6 +191,26 @@ calendar:
 
 settings:
   settings: Einstellungen
+  status: Status
+  statusDesc: Verbindung zum Server und ob dieses Gerät und der Server dieselben Daten haben
+  statusOnline: Online
+  statusOnlineDesc: Mit dem Server verbunden. Änderungen werden sofort dort gespeichert.
+  statusOffline: Offline
+  statusOfflineDesc: Der Server ist nicht erreichbar. Du kannst weiterarbeiten; Änderungen bleiben auf diesem Gerät und werden gesendet, sobald die Verbindung wieder da ist.
+  statusSynced: Vollständig synchronisiert
+  statusSyncedDesc: Dieses Gerät und der Server haben dieselben Daten.
+  statusSyncing: Wird synchronisiert...
+  statusSyncingDesc: Änderungen werden gesendet und die neuesten Daten vom Server geladen.
+  statusPending: "{count} Änderungen warten auf das Senden"
+  statusPendingOnlineDesc: Sie werden gerade an den Server gesendet.
+  statusPendingOfflineDesc: Sie bleiben auf diesem Gerät und werden gesendet, sobald die Verbindung wieder da ist.
+  statusNothingPending: Keine Änderungen ausstehend
+  statusNothingPendingDesc: Alle deine Änderungen sind auf dem Server. Änderungen von anderen Geräten kommen an, sobald du wieder online bist.
+  statusNotYetSynced: Noch nicht synchronisiert
+  statusNotYetSyncedDesc: Die erste Synchronisierung dieser Sitzung läuft noch.
+  statusLastSynced: "Zuletzt synchronisiert {time}"
+  statusNeverSynced: In dieser Sitzung noch nicht synchronisiert
+  statusSyncNow: Jetzt synchronisieren
   preferences: Präferenzen
   preferencesDesc: Passen Sie das Verhalten der Anwendung an
   dataManagement: Datenverwaltung

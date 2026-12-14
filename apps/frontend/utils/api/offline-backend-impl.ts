@@ -69,6 +69,8 @@ export type OfflineSyncStatus = {
   syncVersion: number;
   /** Offline writes the server refused during the last sync (dropped). */
   lastRejected: number;
+  /** When the local copy last matched the server (ISO time), or null if not yet in this session. */
+  lastSyncAt: string | null;
 };
 
 /** What the offline layer needs from the transport beyond BackendInterface. */
@@ -109,6 +111,7 @@ export class OfflineBackendImpl implements BackendInterface {
     pendingChanges: 0,
     syncVersion: 0,
     lastRejected: 0,
+    lastSyncAt: null,
   };
 
   private listeners = new Set<() => void>();
@@ -219,6 +222,7 @@ export class OfflineBackendImpl implements BackendInterface {
 
       await this.pullAll();
       this.markOnline();
+      this.setStatus({ lastSyncAt: new Date().toISOString() });
       // Views only need to reload when this sync may have changed what they show.
       if (wasOffline || flushed.applied > 0 || flushed.rejected > 0) {
         this.setStatus({ syncVersion: this.status.syncVersion + 1, lastRejected: flushed.rejected });
