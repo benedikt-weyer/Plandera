@@ -20,7 +20,7 @@ variables:
   # downloads off after about 5 seconds from this network.
   DEBIAN_MIRROR: https://nexus.benedikt-home.net/repository/apt-debian
   DEBIAN_SECURITY_MIRROR: https://nexus.benedikt-home.net/repository/apt-debian-security
-  ALPINE_MIRROR: https://nexus.benedikt-home.net/repository/raw-alpine
+  ALPINE_MIRROR: https://nexus.benedikt-home.net/repository/apk-alpine
 
 workflow:
   rules:
