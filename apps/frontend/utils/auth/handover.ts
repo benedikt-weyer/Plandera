@@ -55,11 +55,11 @@ export async function openCryptKey(payload: string, key: string): Promise<string
   if (rawKey.length !== 32 || sealed.length <= 12) {
     throw new Error('Malformed handover payload');
   }
-  const aesKey = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']);
+  const aesKey = await crypto.subtle.importKey('raw', rawKey as BufferSource, 'AES-GCM', false, ['decrypt']);
   const plaintext = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: sealed.slice(0, 12) },
+    { name: 'AES-GCM', iv: sealed.slice(0, 12) as BufferSource },
     aesKey,
-    sealed.slice(12),
+    sealed.slice(12) as BufferSource,
   );
   return new TextDecoder().decode(plaintext);
 }
