@@ -67,8 +67,10 @@ create_release_tag:
   needs:
     - job: create_release_tag
       artifacts: true
+  # Image builds: buildah 1.46 needs fuse-overlayfs for the build context,
+  # which the runner pods lack; 1.43 (the runner's default image) builds fine.
   image:
-    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable:v1.46.1
+    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable:v1.43
     entrypoint: [""]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -114,6 +116,7 @@ publish_frontend_image:
       artifacts: false
     - job: publish_frontend_image
       artifacts: false
+  # Deploys: OpenSSH 10.6 (Fedora 45) for the hybrid ML-DSA deploy key; no builds here.
   image:
     name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable:v1.46.1
     entrypoint: [""]
