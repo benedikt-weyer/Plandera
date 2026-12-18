@@ -26,10 +26,11 @@ spec:
         ports:
         - containerPort: 3000
         env:
-        - name: NEXT_PUBLIC_BACKEND_HTTP_URL
-          value: https://api.plandera.app
-        - name: NEXT_PUBLIC_BACKEND_WS_URL
-          value: wss://api.plandera.app
+        # Read at runtime by app/api/config/route.ts (NEXT_PUBLIC_ would be baked in at build time).
+        - name: PUBLIC_BACKEND_HTTP_URL
+          value: https://__API_DOMAIN__
+        - name: PUBLIC_BACKEND_WS_URL
+          value: wss://__API_DOMAIN__
         resources:
           requests:
             memory: "128Mi"

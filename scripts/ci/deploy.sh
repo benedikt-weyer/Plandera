@@ -103,7 +103,7 @@ echo "API domain:     ${API_DOMAIN}"
 
 sed -e "s|__BACKEND_IMAGE__|${BACKEND_IMAGE_REF}|g" \
   "${manifests}/backend.yaml" > "${work_dir}/backend.yaml"
-sed -e "s|__FRONTEND_IMAGE__|${FRONTEND_IMAGE_REF}|g" \
+sed -e "s|__FRONTEND_IMAGE__|${FRONTEND_IMAGE_REF}|g" -e "s|__API_DOMAIN__|${API_DOMAIN}|g" \
   "${manifests}/frontend.yaml" > "${work_dir}/frontend.yaml"
 sed -e "s|__APP_DOMAIN__|${APP_DOMAIN}|g" -e "s|__API_DOMAIN__|${API_DOMAIN}|g" \
   "${manifests}/ingress.yaml" > "${work_dir}/ingress.yaml"
