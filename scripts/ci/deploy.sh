@@ -12,7 +12,8 @@
 #        NEXUS_PASSWORD, VPS_HOST, VPS_USER (default root), VPS_PORT (default 22),
 #        VPS_SSH_PRIVATE_KEY and VPS_SSH_KNOWN_HOSTS (file variables or contents),
 #        VPS_PASSWORD (sudo password of VPS_USER, unless it is root or has NOPASSWD),
-#        APP_DOMAIN and API_DOMAIN (scoped to the environment).
+#        APP_DOMAIN, API_DOMAIN and ACCOUNT_URL (scoped to the environment),
+#        INTERNAL_API_TOKEN (shared with plandera-webpage, scoped to the environment).
 set -euo pipefail
 
 env_name="${1:?usage: deploy.sh staging|production}"
@@ -31,6 +32,7 @@ manifests="k8s/${env_name}"
 : "${VPS_SSH_KNOWN_HOSTS:?Set the VPS_SSH_KNOWN_HOSTS CI variable (ssh-keyscan output of the VPS)}"
 : "${APP_DOMAIN:?Set the APP_DOMAIN CI variable for the ${env_name} environment}"
 : "${API_DOMAIN:?Set the API_DOMAIN CI variable for the ${env_name} environment}"
+: "${ACCOUNT_URL:?Set the ACCOUNT_URL CI variable for the ${env_name} environment}"
 VPS_USER="${VPS_USER:-root}"
 VPS_PORT="${VPS_PORT:-22}"
 
@@ -96,6 +98,22 @@ done
 # --- Kubernetes ---------------------------------------------------------------
 kc_in apply -f - < "${manifests}/namespace.yaml"
 
+if [ -n "${INTERNAL_API_TOKEN:-}" ]; then
+  # Sent on stdin, so the token never appears on a command line.
+  kc_in apply -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: plandera-internal-api
+  namespace: ${namespace}
+type: Opaque
+data:
+  INTERNAL_API_TOKEN: $(printf '%s' "$INTERNAL_API_TOKEN" | base64 | tr -d '\n')
+EOF
+else
+  echo "INTERNAL_API_TOKEN is not set: the webpage cannot report plans to this backend."
+fi
+
 echo "Backend image:  ${BACKEND_IMAGE_REF}"
 echo "Frontend image: ${FRONTEND_IMAGE_REF}"
 echo "App domain:     ${APP_DOMAIN}"
@@ -104,6 +122,7 @@ echo "API domain:     ${API_DOMAIN}"
 sed -e "s|__BACKEND_IMAGE__|${BACKEND_IMAGE_REF}|g" \
   "${manifests}/backend.yaml" > "${work_dir}/backend.yaml"
 sed -e "s|__FRONTEND_IMAGE__|${FRONTEND_IMAGE_REF}|g" -e "s|__API_DOMAIN__|${API_DOMAIN}|g" \
+  -e "s|__ACCOUNT_URL__|${ACCOUNT_URL}|g" \
   "${manifests}/frontend.yaml" > "${work_dir}/frontend.yaml"
 sed -e "s|__APP_DOMAIN__|${APP_DOMAIN}|g" -e "s|__API_DOMAIN__|${API_DOMAIN}|g" \
   "${manifests}/ingress.yaml" > "${work_dir}/ingress.yaml"

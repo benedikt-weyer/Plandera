@@ -40,6 +40,10 @@ offline:
 auth:
   signIn: Anmelden
   signOut: Abmelden
+  accountAndBilling: "Konto & Abrechnung"
+  handoverSigningIn: "Du wirst angemeldet..."
+  handoverFailed: "Anmeldelink fehlgeschlagen"
+  backToSignIn: "Zurück zur Anmeldung"
   signUp: Registrieren
   email: E-Mail
   password: Passwort

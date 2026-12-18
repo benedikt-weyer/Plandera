@@ -18,5 +18,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     backendHttpUrl: process.env.PUBLIC_BACKEND_HTTP_URL ?? fallbackHttpUrl,
     backendWsUrl: process.env.PUBLIC_BACKEND_WS_URL ?? fallbackWsUrl,
+    // The account and billing pages (plandera-webpage); null hides the link.
+    accountUrl: process.env.PUBLIC_ACCOUNT_URL ?? null,
   });
 }

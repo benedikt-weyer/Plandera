@@ -28,5 +28,7 @@ Settings → CI/CD → Variables. Protect the VPS variables and mask the passwor
 | `VPS_SSH_KNOWN_HOSTS` | all | Type *File*: output of `ssh-keyscan -p <port> <host>`. |
 | `APP_DOMAIN` | staging / production | `app.staging.plandera.com` / `app.plandera.com`. |
 | `API_DOMAIN` | staging / production | `api.staging.plandera.com` / `api.plandera.com`. |
+| `ACCOUNT_URL` | staging / production | Account and billing pages: `https://staging.plandera.com` / `https://plandera.com`. |
+| `INTERNAL_API_TOKEN` | staging / production | Masked. Shared with plandera-webpage (same value per environment); lets it report plans to `/api/internal/entitlements`. |
 
 The app secrets (`plandera-secrets`) and config come from `k8s/<env>/postgres.yaml`, as before.

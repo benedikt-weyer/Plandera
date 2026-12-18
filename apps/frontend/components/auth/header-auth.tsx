@@ -7,6 +7,7 @@ import { getBackend } from "@/utils/api/backend-interface";
 import { AuthUser } from "@/utils/api/types";
 import { useTranslation } from "@/utils/context/LanguageContext";
 import SignOutButton from "./sign-out-button";
+import AccountButton from "./account-button";
 
 export default function AuthButton() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -59,6 +60,7 @@ export default function AuthButton() {
   return user ? (
     <div className="flex items-center gap-2 md:gap-4">
       <span className="hidden md:inline">{t('auth.hey', { email: user.email })}</span>
+      <AccountButton />
       <SignOutButton />
     </div>
   ) : (

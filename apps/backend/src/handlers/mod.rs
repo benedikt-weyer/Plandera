@@ -4,6 +4,7 @@ pub mod calendars;
 pub mod can_do_list;
 pub mod countdowns;
 pub mod dek_support;
+pub mod entitlements;
 pub mod health;
 pub mod projects;
 pub mod user_settings;

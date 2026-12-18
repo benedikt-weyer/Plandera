@@ -40,6 +40,10 @@ offline:
 auth:
   signIn: Sign In
   signOut: Sign Out
+  accountAndBilling: "Account & Billing"
+  handoverSigningIn: "Signing you in..."
+  handoverFailed: "Sign-in link failed"
+  backToSignIn: "Back to Sign In"
   signUp: Sign Up
   email: Email
   password: Password

@@ -495,3 +495,68 @@ pub async fn delete_account(
         "Account deleted successfully",
     )))
 }
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateHandoverRequest {
+    /// The crypt key, encrypted in the browser with a key that only travels
+    /// in the URL fragment (base64url). Optional: without it the receiving
+    /// site gets a session but must ask for the password to decrypt.
+    pub encrypted_payload: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoverTicketResponse {
+    pub code: String,
+    pub expires_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedeemHandoverRequest {
+    pub code: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedeemedHandoverResponse {
+    pub session: AuthSessionResponse,
+    pub encrypted_payload: Option<String>,
+}
+
+/// `POST /api/auth/handover`: a one-time code for moving this session to the
+/// other Plandera site (app <-> account pages).
+pub async fn create_handover(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+    Json(request): Json<CreateHandoverRequest>,
+) -> Result<Json<ApiResponse<HandoverTicketResponse>>> {
+    let ticket = app_state
+        .auth_service
+        .create_handover(&authenticated_user, request.encrypted_payload)
+        .await?;
+    Ok(Json(ApiResponse::new(HandoverTicketResponse {
+        code: ticket.code,
+        expires_at: ticket.expires_at,
+    })))
+}
+
+/// `POST /api/auth/handover/redeem`: exchanges a handover code (once) for a
+/// new session and the sender's encrypted payload.
+pub async fn redeem_handover(
+    State(app_state): State<AppState>,
+    Json(request): Json<RedeemHandoverRequest>,
+) -> Result<Json<ApiResponse<RedeemedHandoverResponse>>> {
+    let redeemed = app_state
+        .auth_service
+        .redeem_handover(request.code.trim())
+        .await?;
+    Ok(Json(ApiResponse::with_message(
+        RedeemedHandoverResponse {
+            session: redeemed.session.into(),
+            encrypted_payload: redeemed.encrypted_payload,
+        },
+        "Login successful",
+    )))
+}

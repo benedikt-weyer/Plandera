@@ -13,6 +13,8 @@ pub mod m20260101_000010_create_kek_metadata_table;
 pub mod m20260101_000011_create_api_users_table;
 pub mod m20260101_000012_create_deks_table;
 pub mod m20260101_000013_migrate_resource_tables_to_dek_model;
+pub mod m20261218_000014_create_session_handovers_table;
+pub mod m20261218_000015_create_entitlements_table;
 
 pub struct Migrator;
 
@@ -33,6 +35,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20260101_000011_create_api_users_table::Migration),
             Box::new(m20260101_000012_create_deks_table::Migration),
             Box::new(m20260101_000013_migrate_resource_tables_to_dek_model::Migration),
+            Box::new(m20261218_000014_create_session_handovers_table::Migration),
+            Box::new(m20261218_000015_create_entitlements_table::Migration),
         ]
     }
 }

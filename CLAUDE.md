@@ -76,8 +76,8 @@ both are listed in `transpilePackages` in `apps/frontend/next.config.ts` because
   shared `deks` table, one row per (resource, principal). A recipient is the user or one of their
   **API users** (`api_users` table: secondary principals with their own KEK, granted access to a record by
   re-wrapping its DEK with `rewrapDekForRecipient`).
-- **Session**: the `cryptKey` is cached in a `cryptKey` cookie (`storeCryptKey` / `getStoredCryptKey`, 30
-  days). When it is gone or expired the app signs out. Losing the password means losing the data; there is
+- **Session**: the `cryptKey` is cached in localStorage (`storeCryptKey` / `getStoredCryptKey`, 30 days; never in
+  a cookie, which would reach the frontend server). When it is gone or expired the app signs out. Losing the password means losing the data; there is
   no server-side recovery.
 
 `encryptBlobWithPassword` / `decryptBlobWithPassword` in the same file are unrelated to account E2EE: plain
@@ -163,3 +163,13 @@ the already-encrypted `data` — decryption happens client-side like any other f
 
 Custom license (see `LICENSE`): personal self-hosting only. Selling it, monetizing hosting, or embedding
 it in proprietary projects is prohibited.
+
+### Account pages and session handover
+
+Accounts live only in this backend. The account and billing pages (plandera-webpage, plandera.com) use the
+same zero-knowledge login against it, and Stripe runs there; it reports each user's plan to
+`PUT /api/internal/entitlements/{user_id}` (bearer `INTERNAL_API_TOKEN`), and the app reads it from
+`GET /api/account/entitlement`. Moving between the two sites signed in goes through a one-time handover
+code (`POST /api/auth/handover`, `POST /api/auth/handover/redeem`, table `session_handovers`): the sender
+seals the crypt key with a fresh AES-GCM key that only travels in the URL fragment
+(`utils/auth/handover.ts`, mirrored in plandera-webpage `src/lib/handover.ts`), so no server can read it.

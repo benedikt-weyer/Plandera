@@ -185,21 +185,67 @@ function toWrappedDekPayload(userId: string, wrapped: KekAsymmetricWrappedPayloa
   };
 }
 
-// --- session persistence (cookie for the crypt key, matching the previous
-// single-key cookie pattern) --------------------------------------------
+// --- session persistence ----------------------------------------------------
+// The crypt key lives in localStorage, never in a cookie: a cookie would be
+// sent to the frontend server with every request, and no server may see it.
+// It expires after 30 days, like the session it belongs to.
+
+const CRYPT_KEY_STORAGE_KEY = 'plandera_crypt_key';
+const CRYPT_KEY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const LEGACY_CRYPT_KEY_COOKIE = /(?:^|;\s*)cryptKey=([^;]+)/;
+
+interface StoredCryptKey {
+  hex: string;
+  expiresAt: number;
+}
 
 export const storeCryptKey = (cryptKey: CryptKey): void => {
-  document.cookie = `cryptKey=${cryptKeyToHex(cryptKey)};path=/;max-age=${60 * 60 * 24 * 30};SameSite=Strict`;
+  const stored: StoredCryptKey = {
+    hex: cryptKeyToHex(cryptKey),
+    expiresAt: Date.now() + CRYPT_KEY_TTL_MS,
+  };
+  localStorage.setItem(CRYPT_KEY_STORAGE_KEY, JSON.stringify(stored));
 };
 
 export const getStoredCryptKey = (): CryptKey | null => {
-  const match = RegExp(/cryptKey=([^;]+)/).exec(document.cookie);
-  return match ? cryptKeyFromHex(match[1]) : null;
+  migrateLegacyCryptKeyCookie();
+  const raw = localStorage.getItem(CRYPT_KEY_STORAGE_KEY);
+  if (!raw) {
+    return null;
+  }
+  try {
+    const stored = JSON.parse(raw) as StoredCryptKey;
+    if (typeof stored.hex !== 'string' || !(stored.expiresAt > Date.now())) {
+      localStorage.removeItem(CRYPT_KEY_STORAGE_KEY);
+      return null;
+    }
+    return cryptKeyFromHex(stored.hex);
+  } catch {
+    localStorage.removeItem(CRYPT_KEY_STORAGE_KEY);
+    return null;
+  }
 };
 
 export const clearStoredCryptKey = (): void => {
+  localStorage.removeItem(CRYPT_KEY_STORAGE_KEY);
   document.cookie = 'cryptKey=;path=/;max-age=0';
 };
+
+/** Earlier versions kept the key in a cookie; move it over once and delete the cookie. */
+function migrateLegacyCryptKeyCookie(): void {
+  const match = LEGACY_CRYPT_KEY_COOKIE.exec(document.cookie);
+  if (!match) {
+    return;
+  }
+  document.cookie = 'cryptKey=;path=/;max-age=0';
+  if (!localStorage.getItem(CRYPT_KEY_STORAGE_KEY)) {
+    try {
+      storeCryptKey(cryptKeyFromHex(match[1]));
+    } catch {
+      // A malformed legacy cookie is simply dropped.
+    }
+  }
+}
 
 // --- generic password-protected blob encryption, for the export/import
 // "password protected" wrapper file. Unrelated to the account's own E2EE —

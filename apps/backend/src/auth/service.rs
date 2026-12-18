@@ -4,7 +4,10 @@ use axum::{
 };
 use chrono::Utc;
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, TransactionTrait};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set,
+    TransactionTrait, sea_query::Expr,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha512};
 use std::env;
@@ -16,7 +19,7 @@ use crate::{
     auth::{PrincipalKind, repository},
     db::Database,
     deks,
-    entities::{deks as deks_entity, prelude::*, users},
+    entities::{deks as deks_entity, prelude::*, session_handovers, users},
     errors::{AppError, Result},
     models::{
         EncryptedPayload, WrappedDekPayload, map_wrapped_deks, normalize_kek_public_key,
@@ -1062,6 +1065,151 @@ impl FromRequestParts<AppState> for AuthenticatedUser {
 
         ready(result)
     }
+}
+
+/// How long a handover code can be redeemed. The receiving page redeems it
+/// right after the redirect, so this only has to cover one page load.
+const HANDOVER_TTL_SECONDS: i64 = 120;
+/// Upper bound for the browser-encrypted payload (a crypt key plus AES-GCM
+/// overhead is well under 200 characters).
+const MAX_HANDOVER_PAYLOAD_LEN: usize = 4096;
+
+pub struct HandoverTicket {
+    pub code: String,
+    pub expires_at: String,
+}
+
+pub struct RedeemedHandover {
+    pub session: AuthSession,
+    pub encrypted_payload: Option<String>,
+}
+
+impl AuthService {
+    /// Creates a one-time code that lets the other Plandera site take over
+    /// this user's session (a fresh access and refresh token pair).
+    ///
+    /// `encrypted_payload` is the user's crypt key, encrypted in the browser
+    /// with a key that only travels in the URL fragment; the server stores it
+    /// without being able to read it.
+    pub async fn create_handover(
+        &self,
+        authenticated_user: &AuthenticatedUser,
+        encrypted_payload: Option<String>,
+    ) -> Result<HandoverTicket> {
+        if authenticated_user.principal_kind != PrincipalKind::User {
+            return Err(AppError::Auth(
+                "only the account owner can hand over a session".to_string(),
+            ));
+        }
+        if let Some(payload) = &encrypted_payload {
+            let well_formed = !payload.is_empty()
+                && payload.len() <= MAX_HANDOVER_PAYLOAD_LEN
+                && payload
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if !well_formed {
+                return Err(AppError::Validation(
+                    "encryptedPayload must be base64url, at most 4096 characters".to_string(),
+                ));
+            }
+        }
+
+        let mut code_bytes = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rng(), &mut code_bytes);
+        let code = base64::Engine::encode(
+            &base64::engine::general_purpose::URL_SAFE_NO_PAD,
+            code_bytes,
+        );
+
+        let now = Utc::now().fixed_offset();
+        let expires_at = now + chrono::Duration::seconds(HANDOVER_TTL_SECONDS);
+
+        // Expired codes are useless; drop them as we go.
+        session_handovers::Entity::delete_many()
+            .filter(session_handovers::Column::ExpiresAt.lt(now))
+            .exec(&self.db.connection)
+            .await?;
+
+        session_handovers::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            code_hash: Set(hash_handover_code(&code)),
+            user_id: Set(authenticated_user.owner_user_id),
+            encrypted_payload: Set(encrypted_payload),
+            created_at: Set(now),
+            expires_at: Set(expires_at),
+            consumed_at: Set(None),
+        }
+        .insert(&self.db.connection)
+        .await?;
+
+        Ok(HandoverTicket {
+            code,
+            expires_at: expires_at.to_rfc3339(),
+        })
+    }
+
+    /// Redeems a handover code once and signs its user in. A code that is
+    /// unknown, expired or already used fails the same way.
+    pub async fn redeem_handover(&self, code: &str) -> Result<RedeemedHandover> {
+        let invalid = || AppError::Auth("invalid or expired handover code".to_string());
+        if code.len() != 43
+            || !code
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(invalid());
+        }
+
+        let code_hash = hash_handover_code(code);
+        let now = Utc::now().fixed_offset();
+
+        // Claim the code atomically, so it works once even with several
+        // backend replicas racing for it.
+        let claimed = session_handovers::Entity::update_many()
+            .col_expr(session_handovers::Column::ConsumedAt, Expr::value(now))
+            .filter(session_handovers::Column::CodeHash.eq(code_hash.clone()))
+            .filter(session_handovers::Column::ConsumedAt.is_null())
+            .filter(session_handovers::Column::ExpiresAt.gt(now))
+            .exec(&self.db.connection)
+            .await?;
+        if claimed.rows_affected != 1 {
+            return Err(invalid());
+        }
+
+        let handover = session_handovers::Entity::find()
+            .filter(session_handovers::Column::CodeHash.eq(code_hash))
+            .one(&self.db.connection)
+            .await?
+            .ok_or_else(invalid)?;
+        let user = repository::find_user_by_id(&self.db.connection, handover.user_id)
+            .await?
+            .ok_or_else(invalid)?;
+        let kek_metadatas =
+            repository::list_kek_metadata_for_user(&self.db.connection, user.id).await?;
+
+        let session = self
+            .build_auth_session(
+                &user,
+                repository::PrincipalRecord {
+                    principal_id: user.id,
+                    owner_user_id: user.id,
+                    kind: PrincipalKind::User,
+                    email: Some(user.email.clone()),
+                    username: None,
+                },
+                kek_metadatas,
+            )
+            .await?;
+
+        Ok(RedeemedHandover {
+            session,
+            encrypted_payload: handover.encrypted_payload,
+        })
+    }
+}
+
+fn hash_handover_code(code: &str) -> String {
+    hex::encode(Sha512::digest(code.as_bytes()))
 }
 
 /// Pulls the bearer token directly out of the Authorization header — used by

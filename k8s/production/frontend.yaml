@@ -31,6 +31,9 @@ spec:
           value: https://__API_DOMAIN__
         - name: PUBLIC_BACKEND_WS_URL
           value: wss://__API_DOMAIN__
+        # Account and billing pages (plandera-webpage), for the session handover.
+        - name: PUBLIC_ACCOUNT_URL
+          value: __ACCOUNT_URL__
         resources:
           requests:
             memory: "128Mi"

@@ -89,6 +89,23 @@ export interface BackendInterface {
      * model, not every possible backend.
      */
     refreshLinkedPrincipals?(): Promise<import('./types').LinkedPrincipal[]>;
+
+    /**
+     * Creates a one-time code that moves this session to the account pages
+     * (see utils/auth/handover.ts). `encryptedPayload` is the sealed crypt key.
+     */
+    createHandover?(encryptedPayload?: string): Promise<{ code: string }>;
+
+    /**
+     * Signs in with a handover code from the account pages. The backend
+     * returns the sealed crypt key; `unsealCryptKey` opens it with the key
+     * from the URL fragment. Without a crypt key the handover fails, since a
+     * session that cannot decrypt anything is of no use.
+     */
+    signInWithHandover?(
+      code: string,
+      unsealCryptKey: (encryptedPayload: string) => Promise<import('../cryptography/encryption').CryptKey>,
+    ): Promise<AuthResponse>;
   };
 
   // Can-do list methods

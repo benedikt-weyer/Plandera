@@ -73,6 +73,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             post(crate::handlers::auth::login_api_user),
         )
         .route("/api/auth/refresh", post(crate::handlers::auth::refresh))
+        .route(
+            "/api/auth/handover/redeem",
+            post(crate::handlers::auth::redeem_handover),
+        )
+        // Authenticated with INTERNAL_API_TOKEN, not a user session.
+        .route(
+            "/api/internal/entitlements/{user_id}",
+            axum::routing::put(crate::handlers::entitlements::put_entitlement),
+        )
         .route("/health", get(crate::handlers::health::health_check))
         .route("/ws", get(crate::websocket::websocket_handler))
         .with_state(app_state.clone());
@@ -80,6 +89,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Protected routes (authentication required)
     let protected_app = Router::new()
         .route("/api/auth/me", get(crate::handlers::auth::me))
+        .route(
+            "/api/auth/handover",
+            post(crate::handlers::auth::create_handover),
+        )
+        .route(
+            "/api/account/entitlement",
+            get(crate::handlers::entitlements::get_my_entitlement),
+        )
         .route(
             "/api/auth/rotate-password",
             post(crate::handlers::auth::rotate_password),

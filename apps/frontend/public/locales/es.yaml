@@ -40,6 +40,10 @@ offline:
 auth:
   signIn: Iniciar Sesión
   signOut: Cerrar Sesión
+  accountAndBilling: "Cuenta y facturación"
+  handoverSigningIn: "Iniciando sesión..."
+  handoverFailed: "El enlace de inicio de sesión falló"
+  backToSignIn: "Volver a Iniciar Sesión"
   signUp: Registrarse
   email: Correo Electrónico
   password: Contraseña

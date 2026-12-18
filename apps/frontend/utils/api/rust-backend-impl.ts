@@ -643,6 +643,61 @@ class RustBackendImpl implements BackendInterface {
       }
     },
 
+    createHandover: async (encryptedPayload?: string): Promise<{ code: string }> => {
+      const response = await this.makeRequest<{ data: { code: string } }>('/api/auth/handover', {
+        method: 'POST',
+        body: JSON.stringify({ encryptedPayload: encryptedPayload ?? null }),
+      });
+      return { code: response.data.code };
+    },
+
+    signInWithHandover: async (
+      code: string,
+      unsealCryptKey: (encryptedPayload: string) => Promise<CryptKey>,
+    ): Promise<AuthResponse> => {
+      try {
+        await this.ensureRuntimeConfigReady();
+        // Plain fetch, not makeRequest: a stale token of an earlier session
+        // must not be attached or refreshed for this public endpoint.
+        let response: Response;
+        try {
+          response = await fetch(`${this.baseUrl}/api/auth/handover/redeem`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code }),
+          });
+        } catch (error) {
+          if (error instanceof TypeError) {
+            throw new ApiError(NETWORK_ERROR_MESSAGE, null);
+          }
+          throw error;
+        }
+        if (!response.ok) {
+          throw new Error('This sign-in link has expired or was already used. Please sign in again.');
+        }
+        const body: { data: { session: AuthSessionApiShape; encryptedPayload: string | null } } =
+          await response.json();
+        if (!body.data.encryptedPayload) {
+          throw new Error('The sign-in link did not include the key to your data. Please sign in with your password.');
+        }
+        const cryptKey = await unsealCryptKey(body.data.encryptedPayload);
+
+        const session = this.buildSession(body.data.session);
+        this.storeAuthToken(session.access_token, session.refresh_token);
+        storeCryptKey(cryptKey);
+        this.storeSession(session);
+        this.authStateCallbacks.forEach((callback) => callback('SIGNED_IN', session));
+
+        return { session, user: session.user, error: null };
+      } catch (error) {
+        return {
+          session: null,
+          user: null,
+          error: error instanceof Error ? error.message : 'Sign in failed',
+        };
+      }
+    },
+
     signOut: async (): Promise<{ error: string | null }> => {
       this.clearAuthToken();
       this.authStateCallbacks.forEach((callback) => callback('SIGNED_OUT', null));
