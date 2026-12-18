@@ -39,11 +39,10 @@ metadata:
   namespace: plandera-production
 spec:
   replicas: 1
+  # Recreate, never RollingUpdate: a second Postgres pod on the same
+  # ReadWriteOnce volume (allowed on a single node) would corrupt the data.
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 25%
+    type: Recreate
   selector:
     matchLabels:
       app: postgres

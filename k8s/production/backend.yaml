@@ -4,12 +4,15 @@ metadata:
   name: backend
   namespace: plandera-production
 spec:
-  replicas: 2
+  # One instance: realtime updates (websocket/mod.rs) and startup migrations
+  # assume a single backend. The new pod starts before the old one stops, so
+  # deploys have no downtime.
+  replicas: 1
   strategy:
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
-      maxUnavailable: 50%
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: backend
