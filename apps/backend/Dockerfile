@@ -4,7 +4,12 @@ FROM rust:1.91.1-slim-trixie AS builder
 # Optional Debian mirrors (e.g. a Nexus apt proxy); empty keeps deb.debian.org.
 ARG DEBIAN_MIRROR=
 ARG DEBIAN_SECURITY_MIRROR=
-RUN if [ -n "$DEBIAN_SECURITY_MIRROR" ]; then \
+# apt's TLS must be pointed at the bundle: slim images lack OpenSSL's hashed
+# certificate directory, so the default lookup finds nothing.
+RUN if [ -n "$DEBIAN_SECURITY_MIRROR$DEBIAN_MIRROR" ]; then \
+      echo 'Acquire::https::CaInfo "/etc/ssl/certs/ca-certificates.crt";' > /etc/apt/apt.conf.d/99mirror-ca; \
+    fi \
+    && if [ -n "$DEBIAN_SECURITY_MIRROR" ]; then \
       sed -i "s|http://deb.debian.org/debian-security|$DEBIAN_SECURITY_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
     fi \
     && if [ -n "$DEBIAN_MIRROR" ]; then \
@@ -51,7 +56,12 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certifi
 # Optional Debian mirrors (e.g. a Nexus apt proxy); empty keeps deb.debian.org.
 ARG DEBIAN_MIRROR=
 ARG DEBIAN_SECURITY_MIRROR=
-RUN if [ -n "$DEBIAN_SECURITY_MIRROR" ]; then \
+# apt's TLS must be pointed at the bundle: slim images lack OpenSSL's hashed
+# certificate directory, so the default lookup finds nothing.
+RUN if [ -n "$DEBIAN_SECURITY_MIRROR$DEBIAN_MIRROR" ]; then \
+      echo 'Acquire::https::CaInfo "/etc/ssl/certs/ca-certificates.crt";' > /etc/apt/apt.conf.d/99mirror-ca; \
+    fi \
+    && if [ -n "$DEBIAN_SECURITY_MIRROR" ]; then \
       sed -i "s|http://deb.debian.org/debian-security|$DEBIAN_SECURITY_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
     fi \
     && if [ -n "$DEBIAN_MIRROR" ]; then \
