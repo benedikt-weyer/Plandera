@@ -18,11 +18,11 @@ spec:
       labels:
         app: frontend
     spec:
-      imagePullSecrets:
-      - name: ghcr-secret
       containers:
       - name: frontend
-        image: ghcr.io/benedikt-weyer/plandera-frontend:__FRONTEND_IMAGE_TAG__
+        image: __FRONTEND_IMAGE__
+        # Imported into k3s by scripts/ci/deploy.sh; the VPS cannot reach Nexus.
+        imagePullPolicy: Never
         ports:
         - containerPort: 3000
         env:

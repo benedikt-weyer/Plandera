@@ -54,7 +54,7 @@ kubectl apply -f k8s/production/  # For production
 
 **Key features**:
 - Separate staging and production namespaces
-- Automatic deployment via GitHub Actions
+- Automatic deployment via GitLab CI (see [apps/docs/deployment/GITLAB-CI.md](./apps/docs/deployment/GITLAB-CI.md))
 - TLS certificates via cert-manager
 - Horizontal scaling support
 

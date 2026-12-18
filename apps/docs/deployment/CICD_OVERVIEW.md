@@ -1,5 +1,7 @@
 # CI/CD Pipeline Overview
 
+> Outdated: deployment now runs from GitLab CI; see [GITLAB-CI.md](./GITLAB-CI.md).
+
 This document provides an overview of the CI/CD pipeline for Plandera (formerly Streamline Scheduler).
 
 ## Architecture

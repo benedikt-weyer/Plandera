@@ -1,5 +1,7 @@
 # GitHub Actions Setup Guide
 
+> Outdated: deployment now runs from GitLab CI; see [GITLAB-CI.md](./GITLAB-CI.md).
+
 This guide explains how to configure GitHub Actions secrets for automated deployment to your Kubernetes cluster.
 
 ## Prerequisites

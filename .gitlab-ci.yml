@@ -1,0 +1,139 @@
+# Every push to main: release tag -> backend and frontend images in Nexus ->
+# deploy to staging. Production deploys the same images, started by hand
+# (deploy_production). See docs in apps/docs/deployment/GITLAB-CI.md.
+stages:
+  - release
+  - publish
+  - deploy
+
+variables:
+  GIT_DEPTH: "0"
+  NEXUS_PUBLIC_REPOSITORY: nexus.benedikt-home.net/docker-public
+  NEXUS_PRIVATE_REPOSITORY: nexus.benedikt-home.net/docker-private
+  NEXUS_REGISTRY: nexus.benedikt-home.net
+  BACKEND_IMAGE_NAME: plandera-backend
+  FRONTEND_IMAGE_NAME: plandera-frontend
+  BUILDAH_FORMAT: docker
+  BUILDAH_ISOLATION: chroot
+  STORAGE_DRIVER: vfs
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: always
+
+create_release_tag:
+  stage: release
+  image:
+    name: ${NEXUS_PUBLIC_REPOSITORY}/library/alpine:3.21
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - apk add --no-cache git bash
+    - git config user.name "GitLab CI"
+    - git config user.email "gitlab-ci@benedikt-home.net"
+    - git fetch --force --tags origin
+  script:
+    - bash scripts/ci/next-version.sh release.env
+    - cat release.env
+    - . ./release.env
+    - |
+      if git rev-parse --verify --quiet "refs/tags/${RELEASE_TAG}" >/dev/null; then
+        echo "Tag ${RELEASE_TAG} already exists"
+      else
+        if [ -n "${GITLAB_PUSH_TOKEN:-}" ]; then
+          PUSH_REMOTE="https://oauth2:${GITLAB_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+        else
+          PUSH_REMOTE="${CI_REPOSITORY_URL}"
+        fi
+        git tag -a "${RELEASE_TAG}" -m "Release version ${RELEASE_VERSION}"
+        git push -o ci.skip "$PUSH_REMOTE" "refs/tags/${RELEASE_TAG}"
+        echo "Created and pushed ${RELEASE_TAG}"
+      fi
+  artifacts:
+    reports:
+      dotenv: release.env
+
+.publish:
+  stage: publish
+  needs:
+    - job: create_release_tag
+      artifacts: true
+  image:
+    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - printf '%s' "$NEXUS_PASSWORD" | buildah login --username "$NEXUS_USERNAME" --password-stdin "$NEXUS_REGISTRY"
+  script:
+    - test -n "$RELEASE_VERSION"
+    - image_ref="${NEXUS_PRIVATE_REPOSITORY}/${IMAGE_NAME}:${RELEASE_VERSION}"
+    - latest_ref="${NEXUS_PRIVATE_REPOSITORY}/${IMAGE_NAME}:latest"
+    # The images take their configuration at runtime, so one build serves staging and production.
+    - >
+      buildah bud --pull=true --file "$DOCKERFILE"
+      --label "org.opencontainers.image.source=${CI_PROJECT_URL}"
+      --label "org.opencontainers.image.revision=${CI_COMMIT_SHA}"
+      --label "org.opencontainers.image.version=${RELEASE_VERSION}"
+      --tag "$image_ref" "$BUILD_CONTEXT"
+    - buildah push "$image_ref" "docker://${image_ref}"
+    - buildah tag "$image_ref" "$latest_ref"
+    - buildah push "$latest_ref" "docker://${latest_ref}"
+
+publish_backend_image:
+  extends: .publish
+  variables:
+    IMAGE_NAME: ${BACKEND_IMAGE_NAME}
+    DOCKERFILE: apps/backend/Dockerfile
+    BUILD_CONTEXT: apps/backend
+
+publish_frontend_image:
+  extends: .publish
+  variables:
+    IMAGE_NAME: ${FRONTEND_IMAGE_NAME}
+    DOCKERFILE: apps/frontend/Dockerfile
+    BUILD_CONTEXT: .
+
+.deploy:
+  stage: deploy
+  needs:
+    - job: create_release_tag
+      artifacts: true
+    - job: publish_backend_image
+      artifacts: false
+    - job: publish_frontend_image
+      artifacts: false
+  image:
+    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable
+    entrypoint: [""]
+  before_script:
+    - dnf install -y --quiet openssh-clients
+    - export BACKEND_IMAGE_REF="${NEXUS_PRIVATE_REPOSITORY}/${BACKEND_IMAGE_NAME}:${RELEASE_VERSION}"
+    - export FRONTEND_IMAGE_REF="${NEXUS_PRIVATE_REPOSITORY}/${FRONTEND_IMAGE_NAME}:${RELEASE_VERSION}"
+
+deploy_staging:
+  extends: .deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  environment:
+    name: staging
+    url: https://app.staging.plandera.com
+  resource_group: deploy-staging
+  script:
+    - bash scripts/ci/deploy.sh staging
+
+deploy_production:
+  extends: .deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  allow_failure: true
+  environment:
+    name: production
+    url: https://app.plandera.com
+  resource_group: deploy-production
+  script:
+    - bash scripts/ci/deploy.sh production

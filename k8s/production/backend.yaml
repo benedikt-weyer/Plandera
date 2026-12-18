@@ -18,8 +18,6 @@ spec:
       labels:
         app: backend
     spec:
-      imagePullSecrets:
-      - name: ghcr-secret
       initContainers:
       - name: init-db
         image: postgres:16-alpine
@@ -56,7 +54,9 @@ spec:
               key: POSTGRES_DB
       containers:
       - name: backend
-        image: ghcr.io/benedikt-weyer/plandera-backend:__BACKEND_IMAGE_TAG__
+        image: __BACKEND_IMAGE__
+        # Imported into k3s by scripts/ci/deploy.sh; the VPS cannot reach Nexus.
+        imagePullPolicy: Never
         ports:
         - containerPort: 8080
         env:
