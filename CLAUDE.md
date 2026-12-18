@@ -173,3 +173,12 @@ same zero-knowledge login against it, and Stripe runs there; it reports each use
 code (`POST /api/auth/handover`, `POST /api/auth/handover/redeem`, table `session_handovers`): the sender
 seals the crypt key with a fresh AES-GCM key that only travels in the URL fragment
 (`utils/auth/handover.ts`, mirrored in plandera-webpage `src/lib/handover.ts`), so no server can read it.
+
+### Plans and read-only mode
+
+With `REQUIRE_PLAN=true` (set only in the managed deployment's `k8s/*/backend.yaml`; unset locally and for
+self-hosting) an account may create and change records during its trial (`PLAN_TRIAL_DAYS` after registration,
+default 14) and while it has an active plan. Otherwise `middleware/plan.rs` answers creates and updates of
+records and API users with 402 ("Plan required"); reads, exports, deletes, password, settings and account
+deletion keep working. `GET /api/account/entitlement` reports `access`, `planRequired` and `trialEndsAt`;
+`components/plan-banner.tsx` shows the trial and read-only state.

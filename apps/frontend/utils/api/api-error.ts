@@ -23,7 +23,7 @@ export const NETWORK_ERROR_MESSAGE =
 const SERVER_ERROR_MESSAGE = 'Something went wrong on the server. Please try again later.';
 
 // The Rust enum's Display prefixes, e.g. "Authentication error: ...".
-const DETAILS_PREFIX = /^(?:Authentication error|Validation error|Not found):\s*/i;
+const DETAILS_PREFIX = /^(?:Authentication error|Validation error|Not found|Plan required):\s*/i;
 
 function sentence(text: string): string {
   const trimmed = text.trim();

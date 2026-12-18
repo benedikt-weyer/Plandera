@@ -102,6 +102,12 @@ export interface BackendInterface {
      * from the URL fragment. Without a crypt key the handover fails, since a
      * session that cannot decrypt anything is of no use.
      */
+    /**
+     * The account's plan and whether it may change data (read-only without a
+     * plan on the managed service; see the backend's middleware/plan.rs).
+     */
+    getEntitlement?(): Promise<import('./types').Entitlement>;
+
     signInWithHandover?(
       code: string,
       unsealCryptKey: (encryptedPayload: string) => Promise<import('../cryptography/encryption').CryptKey>,

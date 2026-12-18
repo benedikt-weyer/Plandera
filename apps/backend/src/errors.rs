@@ -34,6 +34,10 @@ pub enum AppError {
 
     #[error("Internal server error: {0}")]
     Internal(String),
+
+    /// The account is read-only until it has a plan (see middleware::plan).
+    #[error("Plan required: {0}")]
+    PlanRequired(String),
 }
 
 impl IntoResponse for AppError {
@@ -56,6 +60,7 @@ impl IntoResponse for AppError {
                     "Database operation failed",
                 )
             }
+            AppError::PlanRequired(_) => (StatusCode::PAYMENT_REQUIRED, "Plan required"),
             AppError::Internal(ref err) => {
                 tracing::error!("Internal error: {:?}", err);
                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")

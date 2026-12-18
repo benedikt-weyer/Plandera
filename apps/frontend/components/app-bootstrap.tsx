@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import HeaderAuth from "@/components/auth/header-auth";
+import PlanBanner from "@/components/plan-banner";
 import { ThemeSwitcher } from "@/components/dashboard/theme-switcher";
 import { Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/ui/sonner";
@@ -62,6 +63,7 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
   return (
     <>
       <Navbar themeSwitcher={<ThemeSwitcher />} authComponent={<HeaderAuth />} />
+      <PlanBanner />
       <main className="flex w-full flex-col items-center gap-20">{children}</main>
       <Toaster />
       {showOverlay ? <AppLoadingScreen fadingOut={isFadingOut} /> : null}

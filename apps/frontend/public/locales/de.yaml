@@ -349,3 +349,7 @@ errors:
   notFound: Nicht gefunden
   unauthorized: Nicht autorisiert
   serverError: Serverfehler
+plan:
+  readOnly: "Deine Testphase ist abgelaufen. Plandera ist nur lesbar: Du kannst deine Daten ansehen, exportieren und löschen. Wähle einen Tarif, um wieder zu erstellen und zu bearbeiten."
+  trialDaysLeft: "Testphase: noch {days} Tage"
+  choosePlan: "Tarif wählen"

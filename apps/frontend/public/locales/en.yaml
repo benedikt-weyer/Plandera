@@ -349,3 +349,7 @@ errors:
   notFound: Not found
   unauthorized: Unauthorized
   serverError: Server error
+plan:
+  readOnly: "Your trial has ended. Plandera is read-only: you can view, export and delete your data. Choose a plan to create and edit again."
+  trialDaysLeft: "Trial: {days} days left"
+  choosePlan: "Choose a plan"

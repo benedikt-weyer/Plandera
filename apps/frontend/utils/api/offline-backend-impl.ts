@@ -646,6 +646,12 @@ export class OfflineBackendImpl implements BackendInterface {
     resetPasswordForEmail: (request) => this.remote.auth.resetPasswordForEmail(request),
     onAuthStateChange: (callback) => this.remote.auth.onAuthStateChange(callback),
     refreshLinkedPrincipals: async () => this.remote.auth.refreshLinkedPrincipals?.() ?? [],
+    getEntitlement: async () => {
+      if (!this.remote.auth.getEntitlement) {
+        throw new Error('Plans are not supported by this backend');
+      }
+      return this.remote.auth.getEntitlement();
+    },
     createHandover: async (encryptedPayload) => {
       if (!this.remote.auth.createHandover) {
         throw new Error('Session handover is not supported by this backend');

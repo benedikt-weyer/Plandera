@@ -185,6 +185,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             get(crate::handlers::user_settings::get_user_settings)
                 .put(crate::handlers::user_settings::update_user_settings),
         )
+        // Layers run bottom-up: auth first, then the plan check needs its user.
+        .layer(axum::middleware::from_fn_with_state(
+            app_state.clone(),
+            crate::middleware::plan::plan_middleware,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             app_state.clone(),
             auth_middleware,

@@ -77,6 +77,12 @@ spec:
               key: RUST_LOG
         - name: PORT
           value: "8080"
+        # Managed service: read-only after the trial without a plan
+        # (middleware/plan.rs). Unset for self-hosting and local development.
+        - name: REQUIRE_PLAN
+          value: "true"
+        - name: PLAN_TRIAL_DAYS
+          value: "14"
         # Shared with plandera-webpage, which reports plans (Stripe) through
         # /api/internal/entitlements. Created by scripts/ci/deploy.sh.
         - name: INTERNAL_API_TOKEN

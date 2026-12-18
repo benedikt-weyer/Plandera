@@ -36,6 +36,18 @@ pub struct EntitlementResponse {
     pub cancel_at_period_end: bool,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MyEntitlementResponse {
+    #[serde(flatten)]
+    pub entitlement: EntitlementResponse,
+    /// "full" or "read_only" (see middleware::plan).
+    pub access: &'static str,
+    /// False on self-hosted installs and in local development.
+    pub plan_required: bool,
+    pub trial_ends_at: Option<String>,
+}
+
 impl EntitlementResponse {
     fn free() -> Self {
         Self {
@@ -48,9 +60,14 @@ impl EntitlementResponse {
     }
 }
 
+/// Whether a Stripe subscription status unlocks the plan.
+pub fn is_active_status(status: &str) -> bool {
+    ACTIVE_STATUSES.contains(&status)
+}
+
 impl From<entitlements::Model> for EntitlementResponse {
     fn from(value: entitlements::Model) -> Self {
-        let active = ACTIVE_STATUSES.contains(&value.status.as_str());
+        let active = is_active_status(&value.status);
         Self {
             plan: value.plan,
             status: value.status,
@@ -75,14 +92,23 @@ pub struct PutEntitlementRequest {
 pub async fn get_my_entitlement(
     State(app_state): State<AppState>,
     authenticated_user: AuthenticatedUser,
-) -> Result<Json<ApiResponse<EntitlementResponse>>> {
+) -> Result<Json<ApiResponse<MyEntitlementResponse>>> {
     let entitlement = entitlements::Entity::find_by_id(authenticated_user.owner_user_id)
         .one(&app_state.db.connection)
         .await?;
+    let info =
+        crate::middleware::plan::access_for_user(&app_state, authenticated_user.owner_user_id)
+            .await?;
 
-    Ok(Json(ApiResponse::new(
-        entitlement.map_or_else(EntitlementResponse::free, Into::into),
-    )))
+    Ok(Json(ApiResponse::new(MyEntitlementResponse {
+        entitlement: entitlement.map_or_else(EntitlementResponse::free, Into::into),
+        access: match info.access {
+            crate::middleware::plan::Access::Full => "full",
+            crate::middleware::plan::Access::ReadOnly => "read_only",
+        },
+        plan_required: info.plan_required,
+        trial_ends_at: info.trial_ends_at.map(|end| end.to_rfc3339()),
+    })))
 }
 
 /// `PUT /api/internal/entitlements/{user_id}`: sets a user's plan. Only the

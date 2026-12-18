@@ -24,6 +24,7 @@ import {
   ApiUser,
   KekMetadata,
   LinkedPrincipal,
+  Entitlement,
   PrincipalSummary,
   WrappedDekPayload,
   SignUpRequest,
@@ -641,6 +642,11 @@ class RustBackendImpl implements BackendInterface {
           error: error instanceof Error ? error.message : 'Sign in failed',
         };
       }
+    },
+
+    getEntitlement: async (): Promise<Entitlement> => {
+      const response = await this.makeRequest<{ data: Entitlement }>('/api/account/entitlement');
+      return response.data;
     },
 
     createHandover: async (encryptedPayload?: string): Promise<{ code: string }> => {

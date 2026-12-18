@@ -574,3 +574,18 @@ export interface QueryOptions {
   select?: string[];
   all?: boolean; // For fetching all items regardless of hierarchy
 }
+
+/** GET /api/account/entitlement */
+export interface Entitlement {
+  plan: string;
+  status: string;
+  /** The plan is paid and running. */
+  active: boolean;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  /** "read_only": records can be viewed, exported and deleted, not created or changed. */
+  access: 'full' | 'read_only';
+  /** False on self-hosted installs and in local development. */
+  planRequired: boolean;
+  trialEndsAt: string | null;
+}
