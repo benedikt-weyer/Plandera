@@ -16,6 +16,11 @@ variables:
   BUILDAH_FORMAT: docker
   BUILDAH_ISOLATION: chroot
   STORAGE_DRIVER: vfs
+  # Package mirrors in Nexus: Debian's and Alpine's CDN (Fastly) cut
+  # downloads off after about 5 seconds from this network.
+  DEBIAN_MIRROR: https://nexus.benedikt-home.net/repository/apt-debian
+  DEBIAN_SECURITY_MIRROR: https://nexus.benedikt-home.net/repository/apt-debian-security
+  ALPINE_MIRROR: https://nexus.benedikt-home.net/repository/raw-alpine
 
 workflow:
   rules:
@@ -31,6 +36,7 @@ create_release_tag:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   before_script:
+    - sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|" /etc/apk/repositories
     - apk add --no-cache git bash
     - git config user.name "GitLab CI"
     - git config user.email "gitlab-ci@benedikt-home.net"
@@ -75,6 +81,8 @@ create_release_tag:
     # The images take their configuration at runtime, so one build serves staging and production.
     - >
       buildah bud --pull=true --file "$DOCKERFILE"
+      --build-arg "DEBIAN_MIRROR=${DEBIAN_MIRROR}"
+      --build-arg "DEBIAN_SECURITY_MIRROR=${DEBIAN_SECURITY_MIRROR}"
       --label "org.opencontainers.image.source=${CI_PROJECT_URL}"
       --label "org.opencontainers.image.revision=${CI_COMMIT_SHA}"
       --label "org.opencontainers.image.version=${RELEASE_VERSION}"

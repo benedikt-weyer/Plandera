@@ -1,6 +1,16 @@
 # Build stage
 FROM rust:1.91.1-slim-trixie AS builder
 
+# Optional Debian mirrors (e.g. a Nexus apt proxy); empty keeps deb.debian.org.
+ARG DEBIAN_MIRROR=
+ARG DEBIAN_SECURITY_MIRROR=
+RUN if [ -n "$DEBIAN_SECURITY_MIRROR" ]; then \
+      sed -i "s|http://deb.debian.org/debian-security|$DEBIAN_SECURITY_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && if [ -n "$DEBIAN_MIRROR" ]; then \
+      sed -i "s|http://deb.debian.org/debian|$DEBIAN_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
+    fi
+
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     pkg-config \
@@ -35,6 +45,18 @@ RUN cargo build --release
 
 # Runtime stage
 FROM debian:trixie-slim
+
+# A mirror over HTTPS needs CA certificates before apt can install them.
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+# Optional Debian mirrors (e.g. a Nexus apt proxy); empty keeps deb.debian.org.
+ARG DEBIAN_MIRROR=
+ARG DEBIAN_SECURITY_MIRROR=
+RUN if [ -n "$DEBIAN_SECURITY_MIRROR" ]; then \
+      sed -i "s|http://deb.debian.org/debian-security|$DEBIAN_SECURITY_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && if [ -n "$DEBIAN_MIRROR" ]; then \
+      sed -i "s|http://deb.debian.org/debian|$DEBIAN_MIRROR|" /etc/apt/sources.list.d/debian.sources; \
+    fi
 
 # Install runtime dependencies
 RUN apt-get update && apt-get install -y \
