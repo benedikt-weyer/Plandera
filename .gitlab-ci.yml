@@ -68,7 +68,7 @@ create_release_tag:
     - job: create_release_tag
       artifacts: true
   image:
-    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable
+    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable:v1.46.1
     entrypoint: [""]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -115,7 +115,7 @@ publish_frontend_image:
     - job: publish_frontend_image
       artifacts: false
   image:
-    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable
+    name: ${NEXUS_PUBLIC_REPOSITORY}/buildah/stable:v1.46.1
     entrypoint: [""]
   before_script:
     - dnf install -y --quiet openssh-clients

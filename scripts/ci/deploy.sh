@@ -40,9 +40,11 @@ VPS_PORT="${VPS_PORT:-22}"
 ssh_dir="$(mktemp -d)"
 trap 'rm -rf "$ssh_dir" "${work_dir:-}"' EXIT
 
-# Accept a GitLab "File" variable (a path) or the contents themselves.
+# Accept a GitLab "File" variable (a path) or the contents themselves. The
+# final newline is added if missing (GitLab can strip it), since OpenSSH
+# rejects a key file without it as "invalid format".
 materialize() {
-  if [ -f "$1" ]; then cat "$1"; else printf '%s\n' "$1"; fi
+  if [ -f "$1" ]; then sed -e '$a\' "$1"; else printf '%s\n' "$1"; fi
 }
 materialize "$VPS_SSH_PRIVATE_KEY" | tr -d '\r' > "$ssh_dir/id"
 materialize "$VPS_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
@@ -58,6 +60,8 @@ ssh_opts=(
   -o ServerAliveInterval=30
   # Post-quantum key exchange only: refuse to connect without it.
   -o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512
+  # Fedora's crypto policy leaves the hybrid ML-DSA key type out by default.
+  -o PubkeyAcceptedAlgorithms=+ssh-mldsa44-ed25519
 )
 
 # Runs a command as root on the VPS; stdin is passed through to it.
