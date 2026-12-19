@@ -16,9 +16,10 @@ export function getAccountUrl(): Promise<string | null> {
 /**
  * Opens the account and billing pages, signed in as the current user: hands
  * the session and the sealed crypt key over (see handover.ts). If that is not
- * possible, the account pages' own login opens instead.
+ * possible, the account pages' own login opens instead. `next` is the page to
+ * open there, such as `/pricing`; the profile by default.
  */
-export async function openAccountPages(): Promise<void> {
+export async function openAccountPages(next?: string): Promise<void> {
   const accountUrl = await getAccountUrl();
   if (!accountUrl) {
     return;
@@ -32,7 +33,7 @@ export async function openAccountPages(): Promise<void> {
     }
     const sealed = await sealCryptKey(cryptKeyToHex(cryptKey));
     const { code } = await backend.auth.createHandover(sealed.payload);
-    window.location.href = buildHandoverUrl(accountUrl, code, sealed.key);
+    window.location.href = buildHandoverUrl(accountUrl, code, sealed.key, next);
   } catch (error) {
     console.warn('[account] Session handover failed, opening the login instead:', error);
     window.location.href = `${accountUrl.replace(/\/+$/, '')}/login`;

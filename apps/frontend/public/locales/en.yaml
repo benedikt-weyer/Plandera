@@ -350,6 +350,8 @@ errors:
   unauthorized: Unauthorized
   serverError: Server error
 plan:
+  startTrial: "Plandera is read-only until you start your free trial: you can view, export and delete your data. Start the trial to create and edit."
+  startTrialButton: "Start free trial"
   readOnly: "Your trial has ended. Plandera is read-only: you can view, export and delete your data. Choose a plan to create and edit again."
   trialDaysLeft: "Trial: {days} days left"
   choosePlan: "Choose a plan"

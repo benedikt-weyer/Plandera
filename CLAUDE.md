@@ -183,3 +183,7 @@ default 14; the webpage's `/admin` can override it, stored in the one-row `plan_
 records and API users with 402 ("Plan required"); reads, exports, deletes, password, settings and account
 deletion keep working. `GET /api/account/entitlement` reports `access`, `planRequired` and `trialEndsAt`;
 `components/plan-banner.tsx` shows the trial and read-only state.
+The paid trial itself runs in Stripe: plandera-webpage's checkout starts new subscriptions with a free trial
+(length on its `/admin`, card required, one per customer), and the backend sees it as status `trialing`, which
+counts as an active plan. With that in use, the backend trial above is set to 0 on `/admin`; accounts that never
+subscribed (entitlement status `none`) then see a "Start free trial" banner that opens the webpage's `/pricing`.

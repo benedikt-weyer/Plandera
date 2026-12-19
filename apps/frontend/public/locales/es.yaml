@@ -350,6 +350,8 @@ errors:
   unauthorized: No autorizado
   serverError: Error del servidor
 plan:
+  startTrial: "Plandera es de solo lectura hasta que inicies tu prueba gratuita: puedes ver, exportar y eliminar tus datos. Inicia la prueba para crear y editar."
+  startTrialButton: "Probar gratis"
   readOnly: "Tu periodo de prueba ha terminado. Plandera es de solo lectura: puedes ver, exportar y eliminar tus datos. Elige un plan para volver a crear y editar."
   trialDaysLeft: "Prueba: quedan {days} días"
   choosePlan: "Elegir un plan"

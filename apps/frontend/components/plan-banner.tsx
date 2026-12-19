@@ -45,6 +45,8 @@ export default function PlanBanner() {
   }
 
   const readOnly = entitlement.access === 'read_only';
+  // Never subscribed: the free trial at checkout is still open to them.
+  const neverSubscribed = entitlement.status === 'none';
   const daysLeft = entitlement.trialEndsAt
     ? Math.max(0, Math.ceil((new Date(entitlement.trialEndsAt).getTime() - Date.now()) / DAY_MS))
     : 0;
@@ -57,11 +59,13 @@ export default function PlanBanner() {
       }`}
     >
       <span>
-        {readOnly ? t('plan.readOnly') : t('plan.trialDaysLeft', { days: String(daysLeft) })}
+        {readOnly
+          ? t(neverSubscribed ? 'plan.startTrial' : 'plan.readOnly')
+          : t('plan.trialDaysLeft', { days: String(daysLeft) })}
       </span>
       {hasAccountPages && (
-        <Button size="sm" variant={readOnly ? 'default' : 'outline'} onClick={() => void openAccountPages()}>
-          {t('plan.choosePlan')}
+        <Button size="sm" variant={readOnly ? 'default' : 'outline'} onClick={() => void openAccountPages('/pricing')}>
+          {t(readOnly && neverSubscribed ? 'plan.startTrialButton' : 'plan.choosePlan')}
         </Button>
       )}
     </div>

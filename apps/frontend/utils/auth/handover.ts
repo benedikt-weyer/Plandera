@@ -64,11 +64,17 @@ export async function openCryptKey(payload: string, key: string): Promise<string
   return new TextDecoder().decode(plaintext);
 }
 
-/** `<base>/auth/handover#code=…&key=…` */
-export function buildHandoverUrl(baseUrl: string, code: string, key?: string): string {
+/**
+ * `<base>/auth/handover#code=…&key=…[&next=…]`; `next` is the page of the
+ * account site to open after signing in (default: its profile).
+ */
+export function buildHandoverUrl(baseUrl: string, code: string, key?: string, next?: string): string {
   const fragment = new URLSearchParams({ code });
   if (key) {
     fragment.set('key', key);
+  }
+  if (next) {
+    fragment.set('next', next);
   }
   return `${baseUrl.replace(/\/+$/, '')}/auth/handover#${fragment.toString()}`;
 }

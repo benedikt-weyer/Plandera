@@ -350,6 +350,8 @@ errors:
   unauthorized: Nicht autorisiert
   serverError: Serverfehler
 plan:
+  startTrial: "Plandera ist nur lesbar, bis du deine kostenlose Testphase startest: Du kannst deine Daten ansehen, exportieren und löschen. Starte die Testphase, um zu erstellen und zu bearbeiten."
+  startTrialButton: "Kostenlos testen"
   readOnly: "Deine Testphase ist abgelaufen. Plandera ist nur lesbar: Du kannst deine Daten ansehen, exportieren und löschen. Wähle einen Tarif, um wieder zu erstellen und zu bearbeiten."
   trialDaysLeft: "Testphase: noch {days} Tage"
   choosePlan: "Tarif wählen"

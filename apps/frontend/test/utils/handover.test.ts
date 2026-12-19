@@ -34,5 +34,12 @@ describe('session handover', () => {
     const fragment = new URLSearchParams(url.hash.slice(1));
     expect(fragment.get('code')).toBe('c0de');
     expect(fragment.get('key')).toBe('k3y');
+    expect(fragment.get('next')).toBeNull();
+  });
+
+  it('carries the page to open in the fragment', () => {
+    const url = new URL(buildHandoverUrl('https://plandera.com', 'c0de', 'k3y', '/pricing'));
+    expect(url.search).toBe('');
+    expect(new URLSearchParams(url.hash.slice(1)).get('next')).toBe('/pricing');
   });
 });
