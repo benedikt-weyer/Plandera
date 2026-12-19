@@ -84,6 +84,7 @@ spec:
         # (middleware/plan.rs). Unset for self-hosting and local development.
         - name: REQUIRE_PLAN
           value: "true"
+        # Default trial length; the webpage's /admin can override it.
         - name: PLAN_TRIAL_DAYS
           value: "14"
         # Shared with plandera-webpage, which reports plans (Stripe) through

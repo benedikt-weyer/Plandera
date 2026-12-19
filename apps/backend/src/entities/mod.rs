@@ -6,6 +6,7 @@ pub mod countdowns;
 pub mod deks;
 pub mod entitlements;
 pub mod kek_metadata;
+pub mod plan_settings;
 pub mod prelude;
 pub mod projects;
 pub mod session_handovers;

@@ -82,6 +82,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/internal/entitlements/{user_id}",
             axum::routing::put(crate::handlers::entitlements::put_entitlement),
         )
+        .route(
+            "/api/internal/plan-settings",
+            get(crate::handlers::entitlements::get_plan_settings)
+                .put(crate::handlers::entitlements::put_plan_settings),
+        )
         .route("/health", get(crate::handlers::health::health_check))
         .route("/ws", get(crate::websocket::websocket_handler))
         .with_state(app_state.clone());

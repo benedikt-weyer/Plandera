@@ -1,7 +1,8 @@
 //! Paid plans. The webpage runs Stripe and reports each user's plan here
 //! through `PUT /api/internal/entitlements/{user_id}`, authenticated with the
 //! shared `INTERNAL_API_TOKEN`; the app reads its own plan through
-//! `GET /api/account/entitlement`.
+//! `GET /api/account/entitlement`. The webpage's admin also sets the trial
+//! length through `GET`/`PUT /api/internal/plan-settings`.
 
 use axum::{
     Json,
@@ -17,8 +18,9 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AuthenticatedUser, repository},
-    entities::entitlements,
+    entities::{entitlements, plan_settings},
     errors::{AppError, Result},
+    middleware::plan::{MAX_TRIAL_DAYS, PlanPolicy, trial_days_override},
     models::ApiResponse,
     state::AppState,
 };
@@ -163,6 +165,96 @@ pub async fn put_entitlement(
     Ok(Json(ApiResponse::new(stored.into())))
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanSettingsResponse {
+    /// Whether this backend enforces plans at all (`REQUIRE_PLAN`).
+    pub require_plan: bool,
+    /// The trial length in effect.
+    pub trial_days: i64,
+    /// The length the admin set; None means `default_trial_days`.
+    pub trial_days_override: Option<i64>,
+    /// `PLAN_TRIAL_DAYS`, or 14.
+    pub default_trial_days: i64,
+    pub max_trial_days: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PutPlanSettingsRequest {
+    /// Days of trial after registration; null goes back to the default.
+    pub trial_days: Option<i64>,
+}
+
+async fn plan_settings_response(app_state: &AppState) -> Result<PlanSettingsResponse> {
+    let defaults = PlanPolicy::from_env();
+    let trial_days_override = trial_days_override(&app_state.db.connection).await?;
+    Ok(PlanSettingsResponse {
+        require_plan: defaults.require_plan,
+        trial_days: defaults
+            .with_trial_days_override(trial_days_override)
+            .trial_days,
+        trial_days_override,
+        default_trial_days: defaults.trial_days,
+        max_trial_days: MAX_TRIAL_DAYS,
+    })
+}
+
+/// `GET /api/internal/plan-settings`: the trial length, for the webpage's admin.
+pub async fn get_plan_settings(
+    State(app_state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<PlanSettingsResponse>>> {
+    authorize_internal(&headers)?;
+    Ok(Json(ApiResponse::new(
+        plan_settings_response(&app_state).await?,
+    )))
+}
+
+/// `PUT /api/internal/plan-settings`: sets the trial length for every account
+/// (counted from each account's registration, so it also moves running
+/// trials), or with `trialDays: null` goes back to `PLAN_TRIAL_DAYS`.
+pub async fn put_plan_settings(
+    State(app_state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<PutPlanSettingsRequest>,
+) -> Result<Json<ApiResponse<PlanSettingsResponse>>> {
+    authorize_internal(&headers)?;
+
+    let trial_days = request.trial_days.map(validate_trial_days).transpose()?;
+
+    let model = plan_settings::ActiveModel {
+        id: Set(plan_settings::ROW_ID),
+        trial_days: Set(trial_days),
+        updated_at: Set(Utc::now().fixed_offset()),
+    };
+    plan_settings::Entity::insert(model)
+        .on_conflict(
+            OnConflict::column(plan_settings::Column::Id)
+                .update_columns([
+                    plan_settings::Column::TrialDays,
+                    plan_settings::Column::UpdatedAt,
+                ])
+                .to_owned(),
+        )
+        .exec(&app_state.db.connection)
+        .await?;
+
+    Ok(Json(ApiResponse::new(
+        plan_settings_response(&app_state).await?,
+    )))
+}
+
+fn validate_trial_days(days: i64) -> Result<i32> {
+    if (0..=MAX_TRIAL_DAYS).contains(&days) {
+        Ok(days as i32)
+    } else {
+        Err(AppError::Validation(format!(
+            "trialDays must be between 0 and {MAX_TRIAL_DAYS}"
+        )))
+    }
+}
+
 fn internal_api_token() -> Option<&'static str> {
     static TOKEN: OnceLock<Option<String>> = OnceLock::new();
     TOKEN
@@ -226,6 +318,15 @@ mod tests {
         assert!(EntitlementResponse::from(model("trialing")).active);
         assert!(!EntitlementResponse::from(model("past_due")).active);
         assert!(!EntitlementResponse::from(model("canceled")).active);
+    }
+
+    #[test]
+    fn validate_trial_days_bounds() {
+        assert_eq!(validate_trial_days(0).unwrap(), 0);
+        assert_eq!(validate_trial_days(30).unwrap(), 30);
+        assert_eq!(validate_trial_days(MAX_TRIAL_DAYS).unwrap(), 3650);
+        assert!(validate_trial_days(-1).is_err());
+        assert!(validate_trial_days(MAX_TRIAL_DAYS + 1).is_err());
     }
 
     #[test]

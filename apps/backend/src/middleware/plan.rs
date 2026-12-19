@@ -1,7 +1,8 @@
 //! Read-only mode for accounts without a plan, on the managed service.
 //!
 //! With `REQUIRE_PLAN=true`, an account may change its data during the trial
-//! (`PLAN_TRIAL_DAYS` after registration, default 14) and while it has an
+//! (`PLAN_TRIAL_DAYS` after registration, default 14, unless the webpage's
+//! admin set another length in `plan_settings`) and while it has an
 //! active plan (see `handlers::entitlements`). Otherwise it is read-only: it
 //! can still sign in, read and export everything, delete records and its
 //! account, change its password and settings, but not create or change
@@ -15,19 +16,21 @@ use axum::{
     response::Response,
 };
 use chrono::{DateTime, Duration, FixedOffset, Utc};
-use sea_orm::EntityTrait;
+use sea_orm::{ConnectionTrait, EntityTrait};
 use std::sync::OnceLock;
 use uuid::Uuid;
 
 use crate::{
     auth::{AuthenticatedUser, repository},
-    entities::entitlements,
+    entities::{entitlements, plan_settings},
     errors::{AppError, Result},
     handlers::entitlements::is_active_status,
     state::AppState,
 };
 
 const DEFAULT_TRIAL_DAYS: i64 = 14;
+/// Upper bound for a trial length set by the admin (ten years).
+pub const MAX_TRIAL_DAYS: i64 = 3650;
 
 /// Paths whose creates and updates need a plan.
 const GATED_PREFIXES: [&str; 6] = [
@@ -47,6 +50,8 @@ pub struct PlanPolicy {
 }
 
 impl PlanPolicy {
+    /// The policy from the environment alone: `REQUIRE_PLAN` and the default
+    /// trial length `PLAN_TRIAL_DAYS`.
     pub fn from_env() -> Self {
         static POLICY: OnceLock<PlanPolicy> = OnceLock::new();
         *POLICY.get_or_init(|| PlanPolicy {
@@ -65,6 +70,29 @@ impl PlanPolicy {
                 .unwrap_or(DEFAULT_TRIAL_DAYS),
         })
     }
+
+    /// The policy in effect: the environment's, with the trial length the
+    /// admin stored in `plan_settings`, if any.
+    pub async fn current<C: ConnectionTrait>(db: &C) -> Result<Self> {
+        let policy = Self::from_env();
+        Ok(policy.with_trial_days_override(trial_days_override(db).await?))
+    }
+
+    pub fn with_trial_days_override(self, trial_days: Option<i64>) -> Self {
+        Self {
+            trial_days: trial_days.unwrap_or(self.trial_days),
+            ..self
+        }
+    }
+}
+
+/// The trial length the admin set, or None to use `PLAN_TRIAL_DAYS`.
+pub async fn trial_days_override<C: ConnectionTrait>(db: &C) -> Result<Option<i64>> {
+    Ok(plan_settings::Entity::find_by_id(plan_settings::ROW_ID)
+        .one(db)
+        .await?
+        .and_then(|settings| settings.trial_days)
+        .map(i64::from))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +146,7 @@ pub async fn access_for_user(app_state: &AppState, user_id: Uuid) -> Result<Acce
             Utc::now(),
         ));
     }
+    let policy = PlanPolicy::current(&app_state.db.connection).await?;
     let user = repository::find_user_by_id(&app_state.db.connection, user_id)
         .await?
         .ok_or_else(|| AppError::Auth("invalid bearer token".to_string()))?;
@@ -205,6 +234,22 @@ mod tests {
             compute_access(ON, registered(15), true, Utc::now()).access,
             Access::Full
         );
+    }
+
+    #[test]
+    fn admin_trial_length_overrides_the_environment() {
+        let longer = ON.with_trial_days_override(Some(30));
+        assert_eq!(longer.trial_days, 30);
+        assert_eq!(
+            compute_access(longer, registered(20), false, Utc::now()).access,
+            Access::Full
+        );
+        let none = ON.with_trial_days_override(Some(0));
+        assert_eq!(
+            compute_access(none, registered(0), false, Utc::now()).access,
+            Access::ReadOnly
+        );
+        assert_eq!(ON.with_trial_days_override(None).trial_days, 14);
     }
 
     #[test]
