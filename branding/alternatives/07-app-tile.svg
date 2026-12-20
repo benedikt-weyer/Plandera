@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 07-app-tile</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Tile" d="M100 0 L340 0 C395.228 0 440 44.772 440 100 L440 340 C440 395.228 395.228 440 340 440 L100 440 C44.772 440 0 395.228 0 340 L0 100 C0 44.772 44.772 0 100 0 Z" fill="#009be5"/>
+    <path id="Calendar" d="M132 116 L308 116 C330.091 116 348 133.909 348 156 L348 308 C348 330.091 330.091 348 308 348 L132 348 C109.909 348 92 330.091 92 308 L92 156 C92 133.909 109.909 116 132 116 Z" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="160" y1="84" x2="160" y2="136" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="280" y1="84" x2="280" y2="136" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline id="Check" points="170,244 206,280 272,212" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

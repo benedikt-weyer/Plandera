@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 05-todo-list</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Calendar" d="M74 24 C74 10.745 84.745 0 98 0 C111.255 0 122 10.745 122 24 L122 44 L318 44 L318 24 C318 10.745 328.745 0 342 0 C355.255 0 366 10.745 366 24 L366 44 L394 44 C419.405 44 440 64.595 440 90 L440 390 C440 415.405 419.405 436 394 436 L46 436 C20.595 436 0 415.405 0 390 L0 90 C0 64.595 20.595 44 46 44 L74 44 Z" fill="#3d4952"/>
+    <path id="Page" d="M44 124 L396 124 C400.418 124 404 127.582 404 132 L404 392 C404 396.418 400.418 400 396 400 L44 400 C39.582 400 36 396.418 36 392 L36 132 C36 127.582 39.582 124 44 124 Z" fill="#ffffff"/>
+    <circle id="Done_1" data-name="Done 1" cx="100" cy="174" r="30" fill="#009be5"/>
+    <polyline id="Tick_1" data-name="Tick 1" points="86,175 97,186 115,164" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="Task_1" data-name="Task 1" d="M164 162 L350 162 C356.627 162 362 167.373 362 174 L362 174 C362 180.627 356.627 186 350 186 L164 186 C157.373 186 152 180.627 152 174 L152 174 C152 167.373 157.373 162 164 162 Z" fill="#d5dce2"/>
+    <circle id="Done_2" data-name="Done 2" cx="100" cy="262" r="30" fill="#009be5"/>
+    <polyline id="Tick_2" data-name="Tick 2" points="86,263 97,274 115,252" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="Task_2" data-name="Task 2" d="M164 250 L310 250 C316.627 250 322 255.373 322 262 L322 262 C322 268.627 316.627 274 310 274 L164 274 C157.373 274 152 268.627 152 262 L152 262 C152 255.373 157.373 250 164 250 Z" fill="#d5dce2"/>
+    <circle id="Open" cx="100" cy="350" r="27" fill="none" stroke="#d5dce2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="Task_3" data-name="Task 3" d="M164 338 L330 338 C336.627 338 342 343.373 342 350 L342 350 C342 356.627 336.627 362 330 362 L164 362 C157.373 362 152 356.627 152 350 L152 350 C152 343.373 157.373 338 164 338 Z" fill="#d5dce2"/>
+  </g>
+</svg>

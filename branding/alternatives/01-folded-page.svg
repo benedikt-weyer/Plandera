@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 01-folded-page</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Calendar" d="M74 24 C74 10.745 84.745 0 98 0 C111.255 0 122 10.745 122 24 L122 44 L318 44 L318 24 C318 10.745 328.745 0 342 0 C355.255 0 366 10.745 366 24 L366 44 L394 44 C419.405 44 440 64.595 440 90 L440 316 L320 436 L46 436 C20.595 436 0 415.405 0 390 L0 90 C0 64.595 20.595 44 46 44 L74 44 Z" fill="#3d4952"/>
+    <path id="Page" d="M44 124 L396 124 C401.333 124 404 126.667 404 132 L404 300 L304 400 L44 400 C38.667 400 36 397.333 36 392 L36 132 C36 126.667 38.667 124 44 124 Z" fill="#ffffff"/>
+    <path id="Fold" d="M440 316 L330 316 C323.333 316 320 319.333 320 326 L320 436 Z" fill="#5f6d78"/>
+    <circle id="Badge" cx="196" cy="256" r="104" fill="#009be5"/>
+    <polyline id="Check" points="146,254 181,290 250,214" fill="none" stroke="#ffffff" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

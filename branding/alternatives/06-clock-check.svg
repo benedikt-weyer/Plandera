@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 06-clock-check</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <circle id="Rim" cx="220" cy="220" r="212" fill="#3d4952"/>
+    <circle id="Face" cx="220" cy="220" r="174" fill="#ffffff"/>
+    <path d="M220 62 L220 62 C225.523 62 230 66.477 230 72 L230 92 C230 97.523 225.523 102 220 102 L220 102 C214.477 102 210 97.523 210 92 L210 72 C210 66.477 214.477 62 220 62 Z" fill="#3d4952"/>
+    <path d="M220 338 L220 338 C225.523 338 230 342.477 230 348 L230 368 C230 373.523 225.523 378 220 378 L220 378 C214.477 378 210 373.523 210 368 L210 348 C210 342.477 214.477 338 220 338 Z" fill="#3d4952"/>
+    <path d="M72 210 L92 210 C97.523 210 102 214.477 102 220 L102 220 C102 225.523 97.523 230 92 230 L72 230 C66.477 230 62 225.523 62 220 L62 220 C62 214.477 66.477 210 72 210 Z" fill="#3d4952"/>
+    <path d="M348 210 L368 210 C373.523 210 378 214.477 378 220 L378 220 C378 225.523 373.523 230 368 230 L348 230 C342.477 230 338 225.523 338 220 L338 220 C338 214.477 342.477 210 348 210 Z" fill="#3d4952"/>
+    <polyline id="Check" points="150,226 200,276 296,168" fill="none" stroke="#009be5" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

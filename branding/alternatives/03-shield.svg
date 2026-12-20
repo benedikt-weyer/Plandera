@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 03-shield</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Shield" d="M220 24 L396 84 L396 206 C396 314 322 388 220 420 C118 388 44 314 44 206 L44 84 Z" fill="#3d4952"/>
+    <path id="Inner" d="M220 72 L352 117 L352 208 C352 290 298 346 220 374 C142 346 88 290 88 208 L88 117 Z" fill="#ffffff"/>
+    <polyline id="Check" points="150,220 202,272 296,172" fill="none" stroke="#009be5" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

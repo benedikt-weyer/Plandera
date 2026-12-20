@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 04-p-monogram</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <circle id="Bowl" cx="250" cy="176" r="136" fill="#009be5"/>
+    <path id="Stem" d="M112 40 L112 40 C135.196 40 154 58.804 154 82 L154 358 C154 381.196 135.196 400 112 400 L112 400 C88.804 400 70 381.196 70 358 L70 82 C70 58.804 88.804 40 112 40 Z" fill="#3d4952"/>
+    <polyline id="Check" points="206,178 240,212 304,140" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

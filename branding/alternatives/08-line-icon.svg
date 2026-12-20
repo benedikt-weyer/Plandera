@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 08-line-icon</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Calendar" d="M98 76 L342 76 C374.033 76 400 101.967 400 134 L400 342 C400 374.033 374.033 400 342 400 L98 400 C65.967 400 40 374.033 40 342 L40 134 C40 101.967 65.967 76 98 76 Z" fill="none" stroke="#3d4952" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="140" y1="36" x2="140" y2="112" fill="none" stroke="#3d4952" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="300" y1="36" x2="300" y2="112" fill="none" stroke="#3d4952" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <line id="Header" x1="40" y1="166" x2="400" y2="166" fill="none" stroke="#3d4952" stroke-width="32" stroke-linejoin="round"/>
+    <polyline id="Check" points="158,280 204,324 290,232" fill="none" stroke="#009be5" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
