@@ -9,6 +9,14 @@
 //!   else's failures don't easily lock the owner out). A success clears the
 //!   account's count for that IP.
 //!
+//! A private, loopback or link-local address (or none) is not used for the
+//! per-IP limits: it names a proxy or a network address translation in front
+//! of many clients rather than one client, and limiting it would limit all
+//! of them together. k3s's default Traefik, for one, hands on the cluster's
+//! own address instead of the client's unless its service keeps the source
+//! address (`externalTrafficPolicy: Local`). Then only the per-account
+//! failure limit applies.
+//!
 //! The counters live in this process: with several backend replicas each
 //! counts on its own, which multiplies the limits by the replica count.
 //!
@@ -110,6 +118,27 @@ impl RateLimiter {
     }
 }
 
+/// Whether `ip` may stand for many clients at once (see the module docs).
+pub fn is_shared_address(ip: &str) -> bool {
+    match ip.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v4)) => {
+            v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_unspecified()
+                // 100.64.0.0/10, carrier-grade NAT.
+                || (v4.octets()[0] == 100 && (v4.octets()[1] & 0xc0) == 64)
+        }
+        Ok(std::net::IpAddr::V6(v6)) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_shared_address(&v4.to_string());
+            }
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00 // unique local
+                || (v6.segments()[0] & 0xffc0) == 0xfe80 // link local
+        }
+        Err(_) => true,
+    }
+}
+
 /// The client's IP address, as described in the module docs.
 #[derive(Clone, Debug)]
 pub struct ClientIp(pub String);
@@ -202,6 +231,34 @@ mod tests {
         assert!(limiter.ensure_below("f", 2, window).is_err());
         limiter.reset("f");
         assert!(limiter.ensure_below("f", 2, window).is_ok());
+    }
+
+    #[test]
+    fn addresses_of_proxies_and_private_networks_count_as_shared() {
+        for shared in [
+            "10.42.0.1",
+            "172.16.5.4",
+            "192.168.1.2",
+            "127.0.0.1",
+            "169.254.1.1",
+            "100.64.0.9",
+            "::1",
+            "fd00::1",
+            "fe80::1",
+            "::ffff:10.0.0.1",
+            "unknown",
+        ] {
+            assert!(is_shared_address(shared), "{shared}");
+        }
+        for client in [
+            "203.0.113.7",
+            "198.51.100.2",
+            "8.8.8.8",
+            "2001:db8::1",
+            "::ffff:8.8.8.8",
+        ] {
+            assert!(!is_shared_address(client), "{client}");
+        }
     }
 
     #[test]

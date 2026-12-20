@@ -295,13 +295,17 @@ async fn with_failure_limit<T>(
     account: &str,
     attempt: impl std::future::Future<Output = Result<T>>,
 ) -> Result<T> {
-    let per_ip = format!("fail:{account}:{ip}");
+    // An address shared by many clients (see middleware::rate_limit) gets no
+    // per-IP count of its own; the per-account limit still applies.
+    let per_ip = (!rate_limit::is_shared_address(ip)).then(|| format!("fail:{account}:{ip}"));
     let per_account = format!("fail:{account}");
-    limiter.ensure_below(
-        &per_ip,
-        rate_limit::FAILURES_PER_IP,
-        rate_limit::FAILURE_WINDOW,
-    )?;
+    if let Some(per_ip) = &per_ip {
+        limiter.ensure_below(
+            per_ip,
+            rate_limit::FAILURES_PER_IP,
+            rate_limit::FAILURE_WINDOW,
+        )?;
+    }
     limiter.ensure_below(
         &per_account,
         rate_limit::FAILURES_PER_ACCOUNT,
@@ -310,21 +314,43 @@ async fn with_failure_limit<T>(
 
     match attempt.await {
         Err(AppError::Auth(message)) => {
-            limiter.record(&per_ip, rate_limit::FAILURE_WINDOW);
+            if let Some(per_ip) = &per_ip {
+                limiter.record(per_ip, rate_limit::FAILURE_WINDOW);
+            }
             limiter.record(&per_account, rate_limit::FAILURE_WINDOW);
             Err(AppError::Auth(message))
         }
         Ok(value) => {
-            limiter.reset(&per_ip);
+            if let Some(per_ip) = &per_ip {
+                limiter.reset(per_ip);
+            }
             Ok(value)
         }
         Err(error) => Err(error),
     }
 }
 
+/// Per-IP limits, skipped for an address shared by many clients.
+fn limit_per_ip(
+    app_state: &AppState,
+    ip: &ClientIp,
+    scope: &str,
+    limit: u32,
+    window: std::time::Duration,
+) -> Result<()> {
+    if rate_limit::is_shared_address(&ip.0) {
+        return Ok(());
+    }
+    app_state
+        .rate_limiter
+        .hit(&format!("{scope}:{}", ip.0), limit, window)
+}
+
 fn limit_sign_in_requests(app_state: &AppState, ip: &ClientIp) -> Result<()> {
-    app_state.rate_limiter.hit(
-        &format!("sign-in:{}", ip.0),
+    limit_per_ip(
+        app_state,
+        ip,
+        "sign-in",
         rate_limit::IP_REQUESTS,
         rate_limit::IP_WINDOW,
     )
@@ -336,8 +362,10 @@ pub async fn register(
     Json(request): Json<RegisterRequest>,
 ) -> Result<Json<ApiResponse<AuthSessionResponse>>> {
     limit_sign_in_requests(&app_state, &ip)?;
-    app_state.rate_limiter.hit(
-        &format!("register:{}", ip.0),
+    limit_per_ip(
+        &app_state,
+        &ip,
+        "register",
         rate_limit::REGISTRATIONS_PER_IP,
         rate_limit::REGISTRATION_WINDOW,
     )?;
