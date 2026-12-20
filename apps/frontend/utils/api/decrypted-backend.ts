@@ -6,9 +6,12 @@
 import { DecryptedBackendInterface } from './decrypted-backend-interface';
 import { DecryptedBackendImpl } from './decrypted-backend-impl';
 import { getBackend } from './backend-interface';
-import { getStoredCryptKey } from '../cryptography/encryption';
+import { cryptKeyToHex, getStoredCryptKey } from '../cryptography/encryption';
+import type { CurrentPrincipal, RecipientPrincipal } from '../cryptography/recipients';
 
 let decryptedBackendInstance: DecryptedBackendInterface | null = null;
+/** The crypt key and session the instance was built for. */
+let decryptedBackendInstanceFor: string | null = null;
 
 /**
  * Get or create the decrypted backend interface instance
@@ -21,38 +24,55 @@ export function getDecryptedBackend(): DecryptedBackendInterface {
     throw new Error('Encryption key not available. User must be logged in.');
   }
 
-  if (decryptedBackendInstance) {
+  // Rebuilt whenever the key or the session changes (another account signed
+  // in, the password changed), so it never encrypts with a stale key.
+  const builtFor = `${cryptKeyToHex(cryptKey)}:${readStoredSessionRaw() ?? ''}`;
+  if (decryptedBackendInstance && decryptedBackendInstanceFor === builtFor) {
     return decryptedBackendInstance;
   }
 
-  const recipients = readRecipientsFromStoredSession();
   const backend = getBackend();
-  decryptedBackendInstance = new DecryptedBackendImpl(backend, cryptKey, recipients);
+  decryptedBackendInstance = new DecryptedBackendImpl(backend, cryptKey, readPrincipalsFromStoredSession());
+  decryptedBackendInstanceFor = builtFor;
 
   return decryptedBackendInstance;
 }
 
 /**
- * principal id -> latest kek public key, for everyone a newly-saved record
- * should be readable by. `linkedPrincipals` already includes the current
- * principal itself (the owner, or an api user, plus every other principal
- * under the same account) — see `list_linked_principals_for_owner` on the
- * backend — so no separate case is needed for "self".
+ * The signed-in principal and every principal of the account, as the server
+ * reported them at sign-in (`linkedPrincipals` includes the current one).
+ * DecryptedBackendImpl checks these keys before it encrypts anything for
+ * them (see utils/cryptography/recipients.ts).
  */
-function readRecipientsFromStoredSession(): Record<string, string> {
+function readStoredSessionRaw(): string | null {
   try {
-    const raw = localStorage.getItem('auth_session');
+    return localStorage.getItem('auth_session');
+  } catch {
+    return null;
+  }
+}
+
+function readPrincipalsFromStoredSession(): { current: CurrentPrincipal; linked: RecipientPrincipal[] } | null {
+  try {
+    const raw = readStoredSessionRaw();
     if (!raw) {
-      return {};
+      return null;
     }
     const session = JSON.parse(raw);
-    const recipients: Record<string, string> = {};
-    for (const linked of session.linkedPrincipals ?? []) {
-      recipients[linked.id] = linked.latestKekPublicKey;
+    if (!session.currentPrincipal?.id) {
+      return null;
     }
-    return recipients;
+    return {
+      current: { id: session.currentPrincipal.id, kind: session.currentPrincipal.kind },
+      linked: (session.linkedPrincipals ?? []).map((linked: RecipientPrincipal) => ({
+        id: linked.id,
+        kind: linked.kind,
+        latestKekPublicKey: linked.latestKekPublicKey,
+        kekPinHex: linked.kekPinHex ?? null,
+      })),
+    };
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -62,6 +82,7 @@ function readRecipientsFromStoredSession(): Record<string, string> {
  */
 export function clearDecryptedBackend(): void {
   decryptedBackendInstance = null;
+  decryptedBackendInstanceFor = null;
 }
 
 /**

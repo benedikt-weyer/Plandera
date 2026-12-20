@@ -173,6 +173,72 @@ export async function rewrapDekForRecipient(
   return toWrappedDekPayload(recipientUserId, rewrapped);
 }
 
+/**
+ * Re-wraps a wrapped DEK on its own, without the record it belongs to (the
+ * record's ciphertext is not needed to unwrap a DEK): what a password change
+ * does with every key of the account.
+ */
+export async function rewrapWrappedDek(
+  wrappedDek: WrappedDekPayload,
+  cryptKey: CryptKey,
+  recipientUserId: string,
+  recipientKekPublicKey: string,
+): Promise<WrappedDekPayload> {
+  const unusedRecord: RecordCiphertext = { algorithm: 'xsalsa20-poly1305', ciphertext_hex: '', nonce_hex: '', version: 1 };
+  return rewrapDekForRecipient(unusedRecord, wrappedDek, cryptKey, recipientUserId, recipientKekPublicKey);
+}
+
+// --- pins of api-user keys -----------------------------------------------
+// Which keys a record is encrypted for comes from the server. So that a
+// server cannot slip in a key of its own as an "api user", the owner pins
+// each api user's KEK: an HMAC-SHA256 over the api user's id and public key,
+// under a key derived from the owner's crypt key, which the server never has.
+// The client encrypts only for api users whose pin it can verify.
+
+const PIN_INFO = 'plandera:api-user-kek-pin:v1';
+
+async function pinKey(cryptKey: CryptKey, usage: 'sign' | 'verify'): Promise<CryptoKey> {
+  const material = await crypto.subtle.importKey('raw', cryptKey as BufferSource, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: new TextEncoder().encode(PIN_INFO) },
+    material,
+    { name: 'HMAC', hash: 'SHA-256', length: 256 },
+    false,
+    [usage],
+  );
+}
+
+function pinMessage(apiUserId: string, kekPublicKey: string): Uint8Array {
+  return new TextEncoder().encode(`${apiUserId.trim().toLowerCase()}\n${kekPublicKey.trim().toLowerCase()}`);
+}
+
+export async function computeApiUserPin(cryptKey: CryptKey, apiUserId: string, kekPublicKey: string): Promise<string> {
+  const tag = await crypto.subtle.sign('HMAC', await pinKey(cryptKey, 'sign'), pinMessage(apiUserId, kekPublicKey) as BufferSource);
+  return Array.from(new Uint8Array(tag), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifyApiUserPin(
+  cryptKey: CryptKey,
+  apiUserId: string,
+  kekPublicKey: string,
+  pinHex: string | null | undefined,
+): Promise<boolean> {
+  if (!pinHex || !/^[0-9a-f]{64}$/i.test(pinHex)) {
+    return false;
+  }
+  return crypto.subtle.verify(
+    'HMAC',
+    await pinKey(cryptKey, 'verify'),
+    cryptKeyFromHex(pinHex.toLowerCase()) as BufferSource,
+    pinMessage(apiUserId, kekPublicKey) as BufferSource,
+  );
+}
+
+/** This crypt key's own KEK public key (lowercase hex). */
+export async function ownKekPublicKey(cryptKey: CryptKey): Promise<string> {
+  return (await deriveKekKeyPair(cryptKey)).kekPublicKey.trim().toLowerCase();
+}
+
 function toWrappedDekPayload(userId: string, wrapped: KekAsymmetricWrappedPayload): WrappedDekPayload {
   return {
     user_id: userId,

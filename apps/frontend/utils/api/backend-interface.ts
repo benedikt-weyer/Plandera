@@ -311,8 +311,10 @@ export interface BackendInterface {
       kekPublicKey: string;
       encryptedLabel: { algorithm: string; ciphertext_hex: string; nonce_hex: string; version: number };
       encryptedLabelDeks: WrappedDekPayload[];
+      kekPinHex: string;
     }): Promise<ApiResponse<ApiUser>>;
     delete(id: string): Promise<{ error: string | null }>;
+    setPin(apiUserId: string, kekPinHex: string): Promise<ApiResponse<ApiUser>>;
     provisionDeks(apiUserId: string, deks: { resource_id: string; wrapped_dek: WrappedDekPayload }[]): Promise<ApiResponse<ApiUser>>;
     createApiToken(): Promise<string>;
     deriveApiTokenCredentials(tokenHex: string): Promise<{ authKey: string; cryptKey: Uint8Array; kekKeyPair: { kekPublicKey: string }; tokenHex: string }>;

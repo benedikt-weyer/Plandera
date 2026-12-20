@@ -122,7 +122,13 @@ pub async fn create_project(
         request.version,
         "payload",
     )?;
-    dek_support::require_wraps(&request.wrapped_deks)?;
+    let wrapped_deks = dek_support::check_wraps(
+        &app_state.db.connection,
+        &authenticated_user,
+        &request.wrapped_deks,
+        true,
+    )
+    .await?;
 
     if let Some(id) = request.id {
         if let Some(existing) = Projects::find_by_id(id)
@@ -131,7 +137,13 @@ pub async fn create_project(
             .await
             .map_err(|e| crate::errors::AppError::Database(e.into()))?
         {
-            // A replayed create (the client never saw the first response): answer it again.
+            // A replayed create (the client never saw the first response): answer it
+            // again, but only to a principal that can reach the record.
+            dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id])
+                .await
+                .map_err(|_| {
+                    crate::errors::AppError::Conflict(format!("The id {id} is already in use"))
+                })?;
             let mut response: ProjectResponse = existing.into();
             response.wrapped_dek = dek_support::attach_current_wrap(
                 &app_state.db.connection,
@@ -151,6 +163,14 @@ pub async fn create_project(
     if let Some(id) = request.id {
         project_active.id = Set(id);
     }
+    if let Some(parent_id) = request.parent_id {
+        dek_support::ensure_project_reference(
+            &app_state.db.connection,
+            &authenticated_user,
+            parent_id,
+        )
+        .await?;
+    }
     project_active.user_id = Set(authenticated_user.owner_user_id);
     project_active.algorithm = Set(request.algorithm);
     project_active.ciphertext_hex = Set(request.ciphertext_hex);
@@ -166,13 +186,7 @@ pub async fn create_project(
         .map_err(|e| crate::errors::AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    dek_support::insert_wraps(
-        &app_state.db.connection,
-        project.id,
-        &request.wrapped_deks,
-        now,
-    )
-    .await?;
+    dek_support::insert_wraps(&app_state.db.connection, project.id, &wrapped_deks, now).await?;
     let own_wrap = dek_support::attach_current_wrap(
         &app_state.db.connection,
         project.id,
@@ -221,6 +235,25 @@ pub async fn update_project(
         .await
         .map_err(|e| crate::errors::AppError::Database(e.into()))?
         .ok_or_else(|| crate::errors::AppError::NotFound("Project not found".to_string()))?;
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id]).await?;
+    let content_changed = request.ciphertext_hex.is_some();
+    let checked_wraps = match &request.wrapped_deks {
+        Some(wrapped_deks) => Some(
+            dek_support::check_wraps(
+                &app_state.db.connection,
+                &authenticated_user,
+                wrapped_deks,
+                content_changed,
+            )
+            .await?,
+        ),
+        None if content_changed => {
+            return Err(crate::errors::AppError::Validation(
+                "new content must come with its wrappedDeks".to_string(),
+            ));
+        }
+        None => None,
+    };
 
     let mut project_active: projects::ActiveModel = project.into();
 
@@ -240,6 +273,19 @@ pub async fn update_project(
         project_active.is_default = Set(is_default);
     }
     if let Some(parent_id) = request.parent_id {
+        if let Some(parent_id) = parent_id {
+            if parent_id == id {
+                return Err(crate::errors::AppError::Validation(
+                    "A project cannot be its own parent".to_string(),
+                ));
+            }
+            dek_support::ensure_project_reference(
+                &app_state.db.connection,
+                &authenticated_user,
+                parent_id,
+            )
+            .await?;
+        }
         project_active.parent_id = Set(parent_id);
     }
     if let Some(display_order) = request.display_order {
@@ -255,8 +301,10 @@ pub async fn update_project(
         .map_err(|e| crate::errors::AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    if let Some(wrapped_deks) = &request.wrapped_deks {
-        dek_support::require_wraps(wrapped_deks)?;
+    if let Some(wrapped_deks) = &checked_wraps {
+        if content_changed {
+            dek_support::drop_other_wraps(&app_state.db.connection, id, wrapped_deks).await?;
+        }
         dek_support::replace_wraps(
             &app_state.db.connection,
             updated_project.id,
@@ -376,6 +424,8 @@ pub async fn delete_project(
     // Sub-projects are removed by the database (ON DELETE CASCADE) in any case, so their wrapped
     // keys have to be cleaned up and other clients informed here, not only for the project itself.
     let project_ids = collect_project_subtree(&transaction, owner_user_id, id).await?;
+    // An api user may only delete a subtree it can reach in full.
+    dek_support::require_access(&transaction, &authenticated_user, &project_ids).await?;
 
     // Recursive delete also removes the tasks of the whole subtree. Otherwise the tasks stay and
     // lose their project (ON DELETE SET NULL).
@@ -389,6 +439,7 @@ pub async fn delete_project(
             .all(&transaction)
             .await
             .map_err(|e| crate::errors::AppError::Database(e.into()))?;
+        dek_support::require_access(&transaction, &authenticated_user, &task_ids).await?;
 
         if !task_ids.is_empty() {
             CanDoList::delete_many()

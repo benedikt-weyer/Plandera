@@ -27,6 +27,9 @@ use crate::{
     state::AppState, websocket::WebSocketState,
 };
 
+/// Body limit of the password change: room for some 100,000 records.
+const ROTATE_PASSWORD_BODY_LIMIT: usize = 256 * 1024 * 1024;
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Load environment variables
@@ -55,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Initialize services
     let auth_service = AuthService::new(db.clone());
-    let ws_state = WebSocketState::new();
+    let ws_state = WebSocketState::new(db.clone());
 
     let app_state = AppState {
         db: db.clone(),
@@ -104,7 +107,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route(
             "/api/auth/rotate-password",
-            post(crate::handlers::auth::rotate_password),
+            // Carries a rewrapped key (about 2.5 kB) for every record.
+            post(crate::handlers::auth::rotate_password).layer(
+                axum::extract::DefaultBodyLimit::max(ROTATE_PASSWORD_BODY_LIMIT),
+            ),
+        )
+        .route(
+            "/api/auth/owner-deks",
+            get(crate::handlers::auth::list_owner_deks)
+                .post(crate::handlers::auth::rewrap_owner_deks)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    ROTATE_PASSWORD_BODY_LIMIT,
+                )),
+        )
+        .route(
+            "/api/auth/api-users/{id}/pin",
+            axum::routing::put(crate::handlers::auth::set_api_user_pin),
         )
         .route(
             "/api/auth/linked-principals",

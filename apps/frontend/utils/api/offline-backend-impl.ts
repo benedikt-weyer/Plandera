@@ -633,9 +633,13 @@ export class OfflineBackendImpl implements BackendInterface {
     getSession: () => this.remote.auth.getSession(),
     getUser: () => this.remote.auth.getUser(),
     updatePassword: async (request) => {
-      // Rewrapping every record for the new key needs the server's current data.
+      // Queued changes are encrypted for the current password's key; after the
+      // change the server refuses them, so they have to reach it first.
       if (await this.store.hasPendingOperations()) {
         await this.sync();
+      }
+      if (await this.store.hasPendingOperations()) {
+        return { error: 'Some changes are not saved to the server yet. Go online and try again.' };
       }
       const result = await this.remote.auth.updatePassword(request);
       if (!result.error) {

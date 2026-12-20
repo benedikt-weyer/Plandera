@@ -10,9 +10,10 @@ import {
   deleteApiUser,
   listApiUsers,
   provisionApiUserAccess,
+  trustApiUser,
   type ApiUserWithLabel,
 } from '@/app/settings/api-users-api';
-import { KeyRound, Trash2, ShieldCheck, Copy } from 'lucide-react';
+import { KeyRound, Trash2, ShieldCheck, ShieldAlert, Copy } from 'lucide-react';
 
 export function ApiUsersSection() {
   const [apiUsers, setApiUsers] = useState<ApiUserWithLabel[]>([]);
@@ -84,6 +85,26 @@ export function ApiUsersSection() {
     }
   };
 
+  const handleTrust = async (apiUser: ApiUserWithLabel) => {
+    if (
+      !confirm(
+        `Trust "${apiUser.label}" (${apiUser.username})? Only do this for an api user you created yourself. ` +
+          'Records you save from now on are then also encrypted for it.',
+      )
+    ) {
+      return;
+    }
+    setBusyId(apiUser.id);
+    try {
+      await trustApiUser(apiUser);
+      await refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to trust api user');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -145,12 +166,29 @@ export function ApiUsersSection() {
                 <div>
                   <p className="font-medium">{apiUser.label}</p>
                   <p className="text-xs text-muted-foreground">{apiUser.username}</p>
+                  {!apiUser.verified && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      Not trusted: new records are not encrypted for it, and it can't be granted access.
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-2">
+                  {!apiUser.verified && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === apiUser.id}
+                      onClick={() => handleTrust(apiUser)}
+                      title="Pin this api user's key so records are encrypted for it"
+                    >
+                      <ShieldAlert className="h-4 w-4 mr-2" />
+                      Trust
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={busyId === apiUser.id}
+                    disabled={busyId === apiUser.id || !apiUser.verified}
                     onClick={() => handleProvision(apiUser)}
                     title="Grant access to every record you currently have"
                   >

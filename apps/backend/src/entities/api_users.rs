@@ -16,6 +16,9 @@ pub struct Model {
     pub label_ciphertext_hex: String,
     pub label_nonce_hex: String,
     pub label_version: i32,
+    /// The owner's MAC over this api user's id and KEK public key (see the
+    /// migration that added it); None until the owner pinned the key.
+    pub kek_pin_hex: Option<String>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

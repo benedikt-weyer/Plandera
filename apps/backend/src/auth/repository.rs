@@ -54,7 +54,9 @@ where
         .map_err(|e| AppError::Database(e.into()))
 }
 
-pub async fn update_user_auth_key_hash<C>(
+/// Sets a new auth key hash and bumps the session version, which revokes
+/// every token issued before.
+pub async fn rotate_user_auth_key_hash<C>(
     db: &C,
     user: users::Model,
     auth_key_hash: String,
@@ -62,8 +64,10 @@ pub async fn update_user_auth_key_hash<C>(
 where
     C: ConnectionTrait,
 {
+    let next_session_version = user.session_version.wrapping_add(1);
     let mut active: users::ActiveModel = user.into();
     active.auth_key_hash = Set(auth_key_hash);
+    active.session_version = Set(next_session_version);
 
     active
         .update(db)
@@ -131,6 +135,7 @@ pub struct NewApiUserRecord {
     pub label_ciphertext_hex: String,
     pub label_nonce_hex: String,
     pub label_version: i32,
+    pub kek_pin_hex: Option<String>,
     pub created_at: chrono::DateTime<chrono::FixedOffset>,
     pub updated_at: chrono::DateTime<chrono::FixedOffset>,
 }
@@ -148,12 +153,30 @@ where
         label_ciphertext_hex: Set(record.label_ciphertext_hex),
         label_nonce_hex: Set(record.label_nonce_hex),
         label_version: Set(record.label_version),
+        kek_pin_hex: Set(record.kek_pin_hex),
         created_at: Set(record.created_at),
         updated_at: Set(record.updated_at),
     };
 
     model
         .insert(db)
+        .await
+        .map_err(|e| AppError::Database(e.into()))
+}
+
+pub async fn set_api_user_pin<C>(
+    db: &C,
+    api_user: api_users::Model,
+    kek_pin_hex: Option<String>,
+) -> Result<api_users::Model>
+where
+    C: ConnectionTrait,
+{
+    let mut active: api_users::ActiveModel = api_user.into();
+    active.kek_pin_hex = Set(kek_pin_hex);
+
+    active
+        .update(db)
         .await
         .map_err(|e| AppError::Database(e.into()))
 }
@@ -183,19 +206,6 @@ where
         .all(db)
         .await
         .map_err(|e| AppError::Database(e.into()))
-}
-
-pub async fn next_kek_epoch_version_for_user<C>(db: &C, principal_id: Uuid) -> Result<i32>
-where
-    C: ConnectionTrait,
-{
-    let latest = list_kek_metadata_for_user(db, principal_id).await?;
-    Ok(latest
-        .iter()
-        .map(|metadata| metadata.kek_epoch_version)
-        .max()
-        .unwrap_or(0)
-        + 1)
 }
 
 pub async fn insert_kek_metadata<C>(
@@ -247,6 +257,8 @@ pub struct PrincipalRecord {
 pub struct LinkedPrincipalRecord {
     pub principal: PrincipalRecord,
     pub latest_kek: kek_metadata::Model,
+    /// The owner's pin of an api user's KEK (None for the owner itself).
+    pub kek_pin_hex: Option<String>,
 }
 
 pub async fn list_linked_principals_for_owner<C>(
@@ -276,6 +288,7 @@ where
             username: None,
         },
         latest_kek: owner_latest_kek,
+        kek_pin_hex: None,
     });
 
     for api_user in list_api_users_for_owner(db, owner_user_id).await? {
@@ -296,6 +309,7 @@ where
                 username: Some(api_user.username),
             },
             latest_kek,
+            kek_pin_hex: api_user.kek_pin_hex,
         });
     }
 

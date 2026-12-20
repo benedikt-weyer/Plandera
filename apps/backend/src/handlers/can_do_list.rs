@@ -106,7 +106,13 @@ pub async fn create_item(
         request.version,
         "payload",
     )?;
-    dek_support::require_wraps(&request.wrapped_deks)?;
+    let wrapped_deks = dek_support::check_wraps(
+        &app_state.db.connection,
+        &authenticated_user,
+        &request.wrapped_deks,
+        true,
+    )
+    .await?;
 
     if let Some(id) = request.id {
         if let Some(existing) = CanDoList::find_by_id(id)
@@ -115,7 +121,13 @@ pub async fn create_item(
             .await
             .map_err(|e| crate::errors::AppError::Database(e.into()))?
         {
-            // A replayed create (the client never saw the first response): answer it again.
+            // A replayed create (the client never saw the first response): answer it
+            // again, but only to a principal that can reach the record.
+            dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id])
+                .await
+                .map_err(|_| {
+                    crate::errors::AppError::Conflict(format!("The id {id} is already in use"))
+                })?;
             let mut response: CanDoItemResponse = existing.into();
             response.wrapped_dek = dek_support::attach_current_wrap(
                 &app_state.db.connection,
@@ -135,6 +147,14 @@ pub async fn create_item(
     if let Some(id) = request.id {
         item_active.id = Set(id);
     }
+    if let Some(project_id) = request.project_id {
+        dek_support::ensure_project_reference(
+            &app_state.db.connection,
+            &authenticated_user,
+            project_id,
+        )
+        .await?;
+    }
     item_active.user_id = Set(authenticated_user.owner_user_id);
     item_active.project_id = Set(request.project_id);
     item_active.algorithm = Set(request.algorithm);
@@ -149,13 +169,7 @@ pub async fn create_item(
         .map_err(|e| crate::errors::AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    dek_support::insert_wraps(
-        &app_state.db.connection,
-        item.id,
-        &request.wrapped_deks,
-        now,
-    )
-    .await?;
+    dek_support::insert_wraps(&app_state.db.connection, item.id, &wrapped_deks, now).await?;
     let own_wrap = dek_support::attach_current_wrap(
         &app_state.db.connection,
         item.id,
@@ -204,10 +218,35 @@ pub async fn update_item(
         .await
         .map_err(|e| crate::errors::AppError::Database(e.into()))?
         .ok_or_else(|| crate::errors::AppError::NotFound("Can-do item not found".to_string()))?;
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id]).await?;
+    let content_changed = request.ciphertext_hex.is_some();
+    let checked_wraps = match &request.wrapped_deks {
+        Some(wrapped_deks) => Some(
+            dek_support::check_wraps(
+                &app_state.db.connection,
+                &authenticated_user,
+                wrapped_deks,
+                content_changed,
+            )
+            .await?,
+        ),
+        None if content_changed => {
+            return Err(crate::errors::AppError::Validation(
+                "new content must come with its wrappedDeks".to_string(),
+            ));
+        }
+        None => None,
+    };
 
     let mut item_active: can_do_list::ActiveModel = item.into();
 
     if let Some(project_id) = request.project_id {
+        dek_support::ensure_project_reference(
+            &app_state.db.connection,
+            &authenticated_user,
+            project_id,
+        )
+        .await?;
         item_active.project_id = Set(Some(project_id));
     }
     if let (Some(algorithm), Some(ciphertext_hex), Some(nonce_hex), Some(version)) = (
@@ -232,8 +271,10 @@ pub async fn update_item(
         .map_err(|e| crate::errors::AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    if let Some(wrapped_deks) = &request.wrapped_deks {
-        dek_support::require_wraps(wrapped_deks)?;
+    if let Some(wrapped_deks) = &checked_wraps {
+        if content_changed {
+            dek_support::drop_other_wraps(&app_state.db.connection, id, wrapped_deks).await?;
+        }
         dek_support::replace_wraps(&app_state.db.connection, updated_item.id, wrapped_deks, now)
             .await?;
     }
@@ -277,6 +318,7 @@ pub async fn delete_item(
     Path(id): Path<Uuid>,
 ) -> Result<Json<ApiResponse<()>>> {
     let connection_id = extract_connection_id(&headers);
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id]).await?;
 
     let result = CanDoList::delete_by_id(id)
         .filter(can_do_list::Column::UserId.eq(authenticated_user.owner_user_id))

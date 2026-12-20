@@ -14,7 +14,11 @@ import {
   getStoredCryptKey,
   storeCryptKey,
   clearStoredCryptKey,
-  rewrapDekForRecipient,
+  computeApiUserPin,
+  cryptKeyToHex,
+  ownKekPublicKey,
+  rewrapWrappedDek,
+  verifyApiUserPin,
   type CryptKey,
 } from '../cryptography/encryption';
 import {
@@ -723,46 +727,92 @@ class RustBackendImpl implements BackendInterface {
       return { data: { user: data.session?.user ?? null }, error: null };
     },
 
+    /**
+     * Changes the password in one server transaction (`/api/auth/rotate-password`):
+     * every key of the account is rewrapped for the new password first and
+     * sent along, and the server switches only if that covers all of them.
+     * A failure at any point leaves the old password and every record as
+     * they were. Other devices are signed out.
+     */
     updatePassword: async (request: UpdatePasswordRequest): Promise<{ error: string | null }> => {
       try {
         const session = this.readStoredSession();
-        if (!session) {
+        if (!session || session.currentPrincipal.kind !== 'user') {
           return { error: 'Not signed in' };
         }
-        // The account's auth_salt is fixed at registration and never
-        // rotates — always re-derive against the salt the server has on
-        // file, never a freshly generated one.
-        const oldCryptKey = getStoredCryptKey();
-        if (!oldCryptKey) {
-          return { error: 'Missing local encryption key' };
+        if (!request.currentPassword) {
+          return { error: 'Enter your current password.' };
         }
         const saltResponse = await this.makeRequest<{ data: { saltHex: string } }>('/api/auth/salt', {
           method: 'POST',
           body: JSON.stringify({ email: session.user.email }),
         });
+        const saltHex = saltResponse.data.saltHex;
 
-        const newCredentials = await deriveCredentials(session.user.email, request.password, saltResponse.data.saltHex);
-        const newKekKeyPair = await deriveKekKeyPair(newCredentials.cryptKey);
+        // The keys are unwrapped with the key of the password just entered,
+        // not only the stored one, so a wrong current password stops here.
+        const current = await deriveCredentials(session.user.email, request.currentPassword, saltHex);
+        const storedCryptKey = getStoredCryptKey();
+        if (!storedCryptKey || cryptKeyToHex(storedCryptKey) !== cryptKeyToHex(current.cryptKey)) {
+          return { error: 'The current password is wrong.' };
+        }
+        const next = await deriveCredentials(session.user.email, request.password, saltHex);
+        const nextKekPublicKey = await ownKekPublicKey(next.cryptKey);
+        const ownerId = session.currentPrincipal.id;
 
-        const response = await this.makeRequest<{ data: AuthSessionApiShape }>('/api/auth/rotate-password', {
-          method: 'POST',
-          body: JSON.stringify({
-            kekPublicKey: newKekKeyPair.kekPublicKey,
-            newAuthKey: newCredentials.authKey,
-          }),
-        });
+        // Api users stay pinned only if they were pinned (trusted) before.
+        const apiUsers = (await this.apiUsers.list()).data ?? [];
+        const apiUserPins: { apiUserId: string; kekPinHex: string }[] = [];
+        for (const apiUser of apiUsers) {
+          if (await verifyApiUserPin(current.cryptKey, apiUser.id, apiUser.latestKekPublicKey, apiUser.kekPinHex)) {
+            apiUserPins.push({
+              apiUserId: apiUser.id,
+              kekPinHex: await computeApiUserPin(next.cryptKey, apiUser.id, apiUser.latestKekPublicKey),
+            });
+          }
+        }
 
-        // The KEK keypair is derived deterministically from the crypt key,
-        // so every record still wrapped for the *old* KEK becomes
-        // unreadable the moment the old crypt key is gone — migrate them
-        // to the new KEK first, while we still have the old key in hand.
-        await this.migrateOwnedDeksToKek(oldCryptKey, session.currentPrincipal.id, newKekKeyPair.kekPublicKey);
+        let response: { data: AuthSessionApiShape } | null = null;
+        for (let attempt = 1; !response; attempt += 1) {
+          const rewrappedDeks = await this.rewrapOwnerDeks(current.cryptKey, ownerId, nextKekPublicKey, null);
+          try {
+            response = await this.makeRequest<{ data: AuthSessionApiShape }>('/api/auth/rotate-password', {
+              method: 'POST',
+              body: JSON.stringify({
+                currentAuthKey: current.authKey,
+                newAuthKey: next.authKey,
+                kekPublicKey: nextKekPublicKey,
+                rewrappedDeks,
+                apiUserPins,
+              }),
+            });
+          } catch (error) {
+            // 409: a record changed while we rewrapped; fetch the keys again.
+            if (error instanceof ApiError && error.status === 409 && attempt < 3) continue;
+            throw error;
+          }
+        }
 
         const newSession = this.buildSession(response.data);
         this.storeAuthToken(newSession.access_token, newSession.refresh_token);
-        storeCryptKey(newCredentials.cryptKey);
+        storeCryptKey(next.cryptKey);
         this.storeSession(newSession);
 
+        // A record another device wrote in the moment of the switch may still
+        // be wrapped for the old key, which we hold only now: move it over.
+        try {
+          const leftovers = await this.rewrapOwnerDeks(current.cryptKey, ownerId, nextKekPublicKey, nextKekPublicKey);
+          if (leftovers.length > 0) {
+            await this.makeRequest('/api/auth/owner-deks', {
+              method: 'POST',
+              body: JSON.stringify({ rewrappedDeks: leftovers }),
+            });
+          }
+        } catch (error) {
+          console.error('[RustBackend] Could not move leftover keys to the new password:', error);
+        }
+
+        this.authStateCallbacks.forEach((callback) => callback('SIGNED_IN', newSession));
         return { error: null };
       } catch (error) {
         return { error: error instanceof Error ? error.message : 'Failed to update password' };
@@ -806,53 +856,27 @@ class RustBackendImpl implements BackendInterface {
   };
 
   /**
-   * Rewraps every resource this account currently owns from `oldCryptKey`'s
-   * KEK to `newKekPublicKey`, sending each as a wraps-only update (no
-   * ciphertext fields) so it merges rather than disturbing any other
-   * principal's (e.g. an api user's) existing wrap of the same resource.
-   * The DEK itself and the payload ciphertext are untouched — only who can
-   * unwrap the DEK changes.
+   * Every wrapped DEK of the owner, rewrapped from `oldCryptKey` for
+   * `newKekPublicKey`; with `skipKek`, wraps already on that KEK are left out.
    */
-  private async migrateOwnedDeksToKek(oldCryptKey: CryptKey, ownerId: string, newKekPublicKey: string): Promise<void> {
-    const [canDoItems, projects, calendars, calendarEvents, countdowns, userSettings] = await Promise.all([
-      this.canDoList.getAll(),
-      this.projects.getAll({ all: true }),
-      this.calendars.getAll(),
-      this.calendarEvents.getAll(),
-      this.countdowns.getAll(),
-      this.userSettings.get(),
-    ]);
-
-    const rewrapAndUpdate = async (
-      record: { id: string; wrapped_dek?: WrappedDekPayload; algorithm: string; ciphertext_hex: string; nonce_hex: string; version: number },
-      update: (wrappedDek: WrappedDekPayload) => Promise<unknown>,
-    ) => {
-      if (!record.wrapped_dek || record.wrapped_dek.user_id !== ownerId) return;
-      const newWrap = await rewrapDekForRecipient(record, record.wrapped_dek, oldCryptKey, ownerId, newKekPublicKey);
-      await update(newWrap);
-    };
-
-    await Promise.all([
-      ...canDoItems.data.map((item) => rewrapAndUpdate(item, (w) => this.canDoList.update({ id: item.id, wrapped_deks: [w] }))),
-      ...projects.data.map((item) => rewrapAndUpdate(item, (w) => this.projects.update({ id: item.id, wrapped_deks: [w] }))),
-      ...calendars.data.map((item) => rewrapAndUpdate(item, (w) => this.calendars.update({ id: item.id, wrapped_deks: [w] }))),
-      ...calendarEvents.data.map((item) => rewrapAndUpdate(item, (w) => this.calendarEvents.update({ id: item.id, wrapped_deks: [w] }))),
-      ...countdowns.data.map((item) => rewrapAndUpdate(item, (w) => this.countdowns.update({ id: item.id, wrapped_deks: [w] }))),
-    ]);
-
-    // The singleton user-settings row requires the full payload on every
-    // update (no partial-field support), so resend its unchanged
-    // ciphertext alongside the new wrap.
-    if (userSettings.data?.wrapped_dek && userSettings.data.wrapped_dek.user_id === ownerId) {
-      const newWrap = await rewrapDekForRecipient(userSettings.data, userSettings.data.wrapped_dek, oldCryptKey, ownerId, newKekPublicKey);
-      await this.userSettings.update({
-        algorithm: userSettings.data.algorithm,
-        ciphertext_hex: userSettings.data.ciphertext_hex,
-        nonce_hex: userSettings.data.nonce_hex,
-        version: userSettings.data.version,
-        wrapped_deks: [newWrap],
-      });
-    }
+  private async rewrapOwnerDeks(
+    oldCryptKey: CryptKey,
+    ownerId: string,
+    newKekPublicKey: string,
+    skipKek: string | null,
+  ): Promise<{ resourceId: string; wrappedDek: WrappedDekPayload }[]> {
+    const response = await this.makeRequest<{ data: { resourceId: string; wrappedDek: WrappedDekPayload }[] }>(
+      '/api/auth/owner-deks',
+    );
+    const pending = response.data.filter(
+      (entry) => !skipKek || entry.wrappedDek.kek_public_key.toLowerCase() !== skipKek,
+    );
+    return Promise.all(
+      pending.map(async (entry) => ({
+        resourceId: entry.resourceId,
+        wrappedDek: await rewrapWrappedDek(entry.wrappedDek, oldCryptKey, ownerId, newKekPublicKey),
+      })),
+    );
   }
 
   private buildSession(data: AuthSessionApiShape): AuthSession {
@@ -879,6 +903,7 @@ class RustBackendImpl implements BackendInterface {
       kekPublicKey: string;
       encryptedLabel: { algorithm: string; ciphertext_hex: string; nonce_hex: string; version: number };
       encryptedLabelDeks: WrappedDekPayload[];
+      kekPinHex: string;
     }): Promise<ApiResponse<ApiUser>> => {
       return this.makeRequest<ApiResponse<ApiUser>>('/api/auth/api-users', {
         method: 'POST',
@@ -895,13 +920,24 @@ class RustBackendImpl implements BackendInterface {
       }
     },
 
+    /** Stores the owner's pin of an api user's key (see computeApiUserPin). */
+    setPin: async (apiUserId: string, kekPinHex: string): Promise<ApiResponse<ApiUser>> => {
+      return this.makeRequest<ApiResponse<ApiUser>>(`/api/auth/api-users/${apiUserId}/pin`, {
+        method: 'PUT',
+        body: JSON.stringify({ kekPinHex }),
+      });
+    },
+
     provisionDeks: async (
       apiUserId: string,
       deks: { resource_id: string; wrapped_dek: WrappedDekPayload }[],
     ): Promise<ApiResponse<ApiUser>> => {
       return this.makeRequest<ApiResponse<ApiUser>>(`/api/auth/api-users/${apiUserId}/deks`, {
         method: 'POST',
-        body: JSON.stringify({ deks }),
+        // The backend's ProvisionApiUserDekEntry is camelCase.
+        body: JSON.stringify({
+          deks: deks.map((entry) => ({ resourceId: entry.resource_id, wrappedDek: entry.wrapped_dek })),
+        }),
       });
     },
 

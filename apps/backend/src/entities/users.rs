@@ -10,6 +10,8 @@ pub struct Model {
     pub email: String,
     pub auth_key_hash: String,
     pub auth_salt: Option<String>,
+    /// Bumped on a password change; tokens of an older version are revoked.
+    pub session_version: i32,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

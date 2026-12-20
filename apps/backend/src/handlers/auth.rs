@@ -1,5 +1,6 @@
 use axum::{
     extract::{Path, State},
+    http::HeaderMap,
     response::Json,
 };
 use serde::{Deserialize, Serialize};
@@ -9,9 +10,10 @@ use crate::{
     auth::{
         AuthenticatedUser, PrincipalKind,
         service::{
-            ApiUserLoginCommand, ApiUserRecord, AuthSession, CreateApiUserCommand, KekMetadata,
-            KekMigrationStatus, LinkedPrincipal, LoginCommand, PrincipalSummary,
-            ProvisionApiUserDekCommand, RegisterCommand, RotatePasswordCommand, SaltMaterial,
+            ApiUserLoginCommand, ApiUserPinCommand, ApiUserRecord, AuthSession,
+            CreateApiUserCommand, KekMetadata, KekMigrationStatus, LinkedPrincipal, LoginCommand,
+            PrincipalSummary, ProvisionApiUserDekCommand, RegisterCommand,
+            ResourceWrappedDekCommand, RotatePasswordCommand, SaltMaterial,
         },
     },
     errors::Result,
@@ -57,8 +59,39 @@ pub struct RefreshRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RotatePasswordRequest {
+    pub current_auth_key: String,
     pub kek_public_key: String,
     pub new_auth_key: String,
+    #[serde(default)]
+    pub rewrapped_deks: Vec<ResourceWrappedDekEntry>,
+    #[serde(default)]
+    pub api_user_pins: Vec<ApiUserPinEntry>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceWrappedDekEntry {
+    pub resource_id: Uuid,
+    pub wrapped_dek: WrappedDekPayload,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiUserPinEntry {
+    pub api_user_id: Uuid,
+    pub kek_pin_hex: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewrapOwnerDeksRequest {
+    pub rewrapped_deks: Vec<ResourceWrappedDekEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetApiUserPinRequest {
+    pub kek_pin_hex: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -69,6 +102,8 @@ pub struct CreateApiUserRequest {
     pub kek_public_key: String,
     pub encrypted_label: EncryptedPayload,
     pub encrypted_label_deks: Vec<WrappedDekPayload>,
+    #[serde(default)]
+    pub kek_pin_hex: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -129,6 +164,7 @@ pub struct LinkedPrincipalResponse {
     pub username: Option<String>,
     pub latest_kek_epoch_version: i32,
     pub latest_kek_public_key: String,
+    pub kek_pin_hex: Option<String>,
 }
 
 impl From<LinkedPrincipal> for LinkedPrincipalResponse {
@@ -140,6 +176,7 @@ impl From<LinkedPrincipal> for LinkedPrincipalResponse {
             username: value.username,
             latest_kek_epoch_version: value.latest_kek_epoch_version,
             latest_kek_public_key: value.latest_kek_public_key,
+            kek_pin_hex: value.kek_pin_hex,
         }
     }
 }
@@ -223,6 +260,7 @@ pub struct ApiUserRecordResponse {
     pub id: Uuid,
     pub latest_kek_epoch_version: i32,
     pub latest_kek_public_key: String,
+    pub kek_pin_hex: Option<String>,
     pub updated_at: String,
     pub username: String,
 }
@@ -236,6 +274,7 @@ impl From<ApiUserRecord> for ApiUserRecordResponse {
             id: value.id,
             latest_kek_epoch_version: value.latest_kek_epoch_version,
             latest_kek_public_key: value.latest_kek_public_key,
+            kek_pin_hex: value.kek_pin_hex,
             updated_at: value.updated_at,
             username: value.username,
         }
@@ -317,9 +356,23 @@ pub async fn refresh(
     Ok(Json(ApiResponse::new(session.into())))
 }
 
+fn to_rewrap_commands(entries: Vec<ResourceWrappedDekEntry>) -> Vec<ResourceWrappedDekCommand> {
+    entries
+        .into_iter()
+        .map(|entry| ResourceWrappedDekCommand {
+            resource_id: entry.resource_id,
+            wrapped_dek: entry.wrapped_dek,
+        })
+        .collect()
+}
+
+/// `POST /api/auth/rotate-password`: changes the password and rewraps every
+/// key of the account in one step (see `AuthService::rotate_password`). All
+/// other sessions of the account end.
 pub async fn rotate_password(
     State(app_state): State<AppState>,
     authenticated_user: AuthenticatedUser,
+    headers: HeaderMap,
     Json(request): Json<RotatePasswordRequest>,
 ) -> Result<Json<ApiResponse<AuthSessionResponse>>> {
     let session = app_state
@@ -327,16 +380,84 @@ pub async fn rotate_password(
         .rotate_password(
             &authenticated_user,
             RotatePasswordCommand {
+                current_auth_key: request.current_auth_key,
                 kek_public_key: request.kek_public_key,
                 new_auth_key: request.new_auth_key,
+                rewrapped_deks: to_rewrap_commands(request.rewrapped_deks),
+                api_user_pins: request
+                    .api_user_pins
+                    .into_iter()
+                    .map(|pin| ApiUserPinCommand {
+                        api_user_id: pin.api_user_id,
+                        kek_pin_hex: pin.kek_pin_hex,
+                    })
+                    .collect(),
             },
         )
         .await?;
+    app_state
+        .ws_state
+        .disconnect(
+            &authenticated_user.owner_user_id,
+            None,
+            crate::websocket::extract_connection_id(&headers),
+        )
+        .await;
 
     Ok(Json(ApiResponse::with_message(
         session.into(),
         "Password updated",
     )))
+}
+
+/// `GET /api/auth/owner-deks`: every wrapped DEK of the owner.
+pub async fn list_owner_deks(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+) -> Result<Json<ApiResponse<Vec<ResourceWrappedDekEntry>>>> {
+    let deks = app_state
+        .auth_service
+        .list_owner_deks(&authenticated_user)
+        .await?;
+    Ok(Json(ApiResponse::new(
+        deks.into_iter()
+            .map(|dek| ResourceWrappedDekEntry {
+                resource_id: dek.resource_id,
+                wrapped_dek: dek.wrapped_dek,
+            })
+            .collect(),
+    )))
+}
+
+/// `POST /api/auth/owner-deks`: moves leftover wraps of the owner to the
+/// latest KEK (after a password change raced with a write elsewhere).
+pub async fn rewrap_owner_deks(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+    Json(request): Json<RewrapOwnerDeksRequest>,
+) -> Result<Json<ApiResponse<u64>>> {
+    let count = app_state
+        .auth_service
+        .rewrap_owner_deks(
+            &authenticated_user,
+            to_rewrap_commands(request.rewrapped_deks),
+        )
+        .await?;
+    Ok(Json(ApiResponse::new(count)))
+}
+
+/// `PUT /api/auth/api-users/{id}/pin`: the owner's pin of the api user's KEK.
+pub async fn set_api_user_pin(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+    Path(id): Path<Uuid>,
+    Json(request): Json<SetApiUserPinRequest>,
+) -> Result<Json<ApiResponse<ApiUserRecordResponse>>> {
+    let api_user = app_state
+        .auth_service
+        .set_api_user_pin(&authenticated_user, id, &request.kek_pin_hex)
+        .await?;
+    Ok(Json(ApiResponse::new(api_user.into())))
 }
 
 pub async fn list_linked_principals(
@@ -403,6 +524,7 @@ pub async fn create_api_user(
                 kek_public_key: request.kek_public_key,
                 encrypted_label: request.encrypted_label,
                 encrypted_label_deks: request.encrypted_label_deks,
+                kek_pin_hex: request.kek_pin_hex,
             },
         )
         .await?;
@@ -422,6 +544,10 @@ pub async fn delete_api_user(
         .auth_service
         .delete_api_user(&authenticated_user, id)
         .await?;
+    app_state
+        .ws_state
+        .disconnect(&authenticated_user.owner_user_id, Some(id), None)
+        .await;
     Ok(Json(ApiResponse::with_message(
         (),
         "Api user deleted successfully",
@@ -490,6 +616,10 @@ pub async fn delete_account(
         .auth_service
         .delete_account(&authenticated_user)
         .await?;
+    app_state
+        .ws_state
+        .disconnect(&authenticated_user.owner_user_id, None, None)
+        .await;
     Ok(Json(ApiResponse::with_message(
         (),
         "Account deleted successfully",

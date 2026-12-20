@@ -12,7 +12,12 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast};
 use uuid::Uuid;
 
-use crate::auth::AuthService;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+use crate::{
+    auth::{AuthService, PrincipalKind},
+    db::Database,
+};
 
 pub fn extract_connection_id(headers: &axum::http::HeaderMap) -> Option<Uuid> {
     headers
@@ -30,36 +35,40 @@ pub struct WebSocketMessage {
     pub data: Option<serde_json::Value>,
 }
 
+/// Sent to a connection whose session was revoked; the connection closes
+/// right after it.
+pub const SESSION_REVOKED_EVENT: &str = "SESSION_REVOKED";
+
 #[derive(Clone)]
 pub struct WebSocketConnection {
     pub tx: broadcast::Sender<WebSocketMessage>,
     pub connection_id: Uuid,
+    /// The principal that authenticated this connection: the owner or one of
+    /// the owner's api users.
+    pub principal_id: Uuid,
+    pub is_api_user: bool,
 }
 
 #[derive(Clone)]
 pub struct WebSocketState {
     pub connections: Arc<RwLock<HashMap<Uuid, Vec<WebSocketConnection>>>>,
+    db: Database,
 }
 
 impl WebSocketState {
-    pub fn new() -> Self {
+    pub fn new(db: Database) -> Self {
         Self {
             connections: Arc::new(RwLock::new(HashMap::new())),
+            db,
         }
     }
 
-    pub async fn add_connection(
-        &self,
-        user_id: Uuid,
-        connection_id: Uuid,
-        tx: broadcast::Sender<WebSocketMessage>,
-    ) {
+    pub async fn add_connection(&self, owner_user_id: Uuid, connection: WebSocketConnection) {
         let mut connections = self.connections.write().await;
-        let conn = WebSocketConnection { tx, connection_id };
         connections
-            .entry(user_id)
+            .entry(owner_user_id)
             .or_insert_with(Vec::new)
-            .push(conn);
+            .push(connection);
     }
 
     pub async fn remove_connection(&self, user_id: &Uuid, connection_id: &Uuid) {
@@ -72,6 +81,42 @@ impl WebSocketState {
         }
     }
 
+    /// Closes the account's connections whose session was revoked: all of
+    /// one principal's (`principal_id`), or all of the account's; `keep` is
+    /// the connection of the request that caused it, which goes on.
+    pub async fn disconnect(
+        &self,
+        owner_user_id: &Uuid,
+        principal_id: Option<Uuid>,
+        keep: Option<Uuid>,
+    ) {
+        let mut connections = self.connections.write().await;
+        let Some(user_conns) = connections.get_mut(owner_user_id) else {
+            return;
+        };
+        user_conns.retain(|conn| {
+            let revoked = principal_id.is_none_or(|id| id == conn.principal_id)
+                && Some(conn.connection_id) != keep;
+            if revoked {
+                let _ = conn.tx.send(WebSocketMessage {
+                    event_type: SESSION_REVOKED_EVENT.to_string(),
+                    table: String::new(),
+                    user_id: *owner_user_id,
+                    record_id: None,
+                    data: None,
+                });
+            }
+            !revoked
+        });
+        if user_conns.is_empty() {
+            connections.remove(owner_user_id);
+        }
+    }
+
+    /// Sends a change to the account's connections. Each recipient gets the
+    /// record with its own wrapped DEK (not the writer's). An api user only
+    /// hears about records shared with it, and not about deletions (its wraps
+    /// are gone by then, so whether it could reach the record is unknown).
     pub async fn broadcast_to_user(
         &self,
         user_id: &Uuid,
@@ -79,49 +124,65 @@ impl WebSocketState {
         exclude_connection_id: Option<Uuid>,
     ) {
         let connections = self.connections.read().await;
-        tracing::info!(
-            "Broadcasting WebSocket message to user {}: {:?}, excluding connection: {:?}",
-            user_id,
-            message,
-            exclude_connection_id
-        );
+        let Some(user_conns) = connections.get(user_id) else {
+            return;
+        };
+        let targets: Vec<&WebSocketConnection> = user_conns
+            .iter()
+            .filter(|conn| Some(conn.connection_id) != exclude_connection_id)
+            .collect();
+        if targets.is_empty() {
+            return;
+        }
 
-        if let Some(user_conns) = connections.get(user_id) {
-            let mut sent_count = 0;
-            for conn in user_conns {
-                // Skip the connection that initiated the update
-                if let Some(exclude_id) = exclude_connection_id {
-                    if conn.connection_id == exclude_id {
-                        tracing::info!(
-                            "Skipping connection {} (initiator of the update)",
-                            exclude_id
-                        );
-                        continue;
+        let wraps = match (message.record_id, &message.data) {
+            (Some(record_id), Some(_)) => {
+                let principals: Vec<Uuid> = targets.iter().map(|conn| conn.principal_id).collect();
+                match crate::entities::deks::Entity::find()
+                    .filter(crate::entities::deks::Column::ResourceId.eq(record_id))
+                    .filter(crate::entities::deks::Column::UserId.is_in(principals))
+                    .all(&self.db.connection)
+                    .await
+                {
+                    Ok(rows) => rows
+                        .into_iter()
+                        .map(|row| (row.user_id, row))
+                        .collect::<HashMap<_, _>>(),
+                    Err(error) => {
+                        tracing::error!("Failed to load wraps for a websocket broadcast: {error}");
+                        return;
                     }
                 }
+            }
+            _ => HashMap::new(),
+        };
 
-                if let Err(e) = conn.tx.send(message.clone()) {
-                    tracing::warn!(
-                        "Failed to send WebSocket message to connection {}: {}",
-                        conn.connection_id,
-                        e
+        for conn in targets {
+            let wrap = wraps.get(&conn.principal_id);
+            if conn.is_api_user && (message.data.is_none() || wrap.is_none()) {
+                continue;
+            }
+
+            let mut personal = message.clone();
+            if let Some(serde_json::Value::Object(data)) = personal.data.as_mut() {
+                if data.contains_key("wrapped_dek") {
+                    data.insert(
+                        "wrapped_dek".to_string(),
+                        wrap.cloned()
+                            .map(crate::handlers::dek_support::to_wrapped_dek_payload)
+                            .and_then(|payload| serde_json::to_value(payload).ok())
+                            .unwrap_or(serde_json::Value::Null),
                     );
-                } else {
-                    sent_count += 1;
                 }
             }
-            tracing::info!(
-                "Successfully sent WebSocket message to {} out of {} connections for user {}",
-                sent_count,
-                user_conns.len(),
-                user_id
-            );
-        } else {
-            tracing::warn!("No WebSocket connections found for user {}", user_id);
-            tracing::info!(
-                "Active connections: {:?}",
-                connections.keys().collect::<Vec<_>>()
-            );
+
+            if let Err(e) = conn.tx.send(personal) {
+                tracing::warn!(
+                    "Failed to send WebSocket message to connection {}: {}",
+                    conn.connection_id,
+                    e
+                );
+            }
         }
     }
 }
@@ -154,7 +215,9 @@ async fn websocket_connection(
         if let Ok(Message::Text(text)) = msg {
             if let Ok(auth_msg) = serde_json::from_str::<serde_json::Value>(&text) {
                 if let Some(token) = auth_msg.get("token").and_then(|t| t.as_str()) {
-                    if let Ok(authenticated_user) = auth_service.authenticate_access_token(token) {
+                    if let Ok(authenticated_user) =
+                        auth_service.authenticate_access_token_current(token).await
+                    {
                         let owner_user_id = authenticated_user.owner_user_id;
                         user_id = Some(owner_user_id);
                         tracing::info!(
@@ -163,7 +226,16 @@ async fn websocket_connection(
                             connection_id
                         );
                         ws_state
-                            .add_connection(owner_user_id, connection_id, tx.clone())
+                            .add_connection(
+                                owner_user_id,
+                                WebSocketConnection {
+                                    tx: tx.clone(),
+                                    connection_id,
+                                    principal_id: authenticated_user.principal_id,
+                                    is_api_user: authenticated_user.principal_kind
+                                        == PrincipalKind::ApiUser,
+                                },
+                            )
                             .await;
 
                         // Send authentication success with connection_id
@@ -215,10 +287,15 @@ async fn websocket_connection(
     // Spawn task to handle outgoing messages
     let mut send_task = tokio::spawn(async move {
         while let Ok(msg) = rx.recv().await {
+            let revoked = msg.event_type == SESSION_REVOKED_EVENT;
             if let Ok(json) = serde_json::to_string(&msg) {
                 if sender.send(Message::Text(json.into())).await.is_err() {
                     break;
                 }
+            }
+            if revoked {
+                let _ = sender.send(Message::Close(None)).await;
+                break;
             }
         }
     });

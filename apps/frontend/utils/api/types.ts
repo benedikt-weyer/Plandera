@@ -36,6 +36,8 @@ export interface LinkedPrincipal {
   username?: string;
   latestKekEpochVersion: number;
   latestKekPublicKey: string;
+  /** The owner's pin of an api user's key; null when not pinned (and for the owner). */
+  kekPinHex?: string | null;
 }
 
 // Authentication types
@@ -79,6 +81,8 @@ export interface ResetPasswordRequest {
 }
 
 export interface UpdatePasswordRequest {
+  /** The current password: proves the change is wanted and unlocks the keys to rewrap. */
+  currentPassword: string;
   password: string;
 }
 
@@ -89,6 +93,7 @@ export interface ApiUser {
   updatedAt: string;
   latestKekEpochVersion: number;
   latestKekPublicKey: string;
+  kekPinHex?: string | null;
   encryptedLabel: { algorithm: string; ciphertext_hex: string; nonce_hex: string; version: number };
   encryptedLabelDek: WrappedDekPayload;
 }

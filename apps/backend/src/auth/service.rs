@@ -5,8 +5,8 @@ use axum::{
 use chrono::Utc;
 use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set,
-    TransactionTrait, sea_query::Expr,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
+    QuerySelect, Set, TransactionTrait, sea_query::Expr,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha512};
@@ -46,8 +46,32 @@ pub struct ApiUserLoginCommand {
 }
 
 pub struct RotatePasswordCommand {
+    /// Proof of the current password: its auth key.
+    pub current_auth_key: String,
     pub kek_public_key: String,
     pub new_auth_key: String,
+    /// Every wrap the owner has, rewrapped for the new KEK. The rotation is
+    /// refused unless it covers all of them, so no record is left wrapped
+    /// only for a key that is about to be gone.
+    pub rewrapped_deks: Vec<ResourceWrappedDekCommand>,
+    /// New pins (made with the new crypt key) for the api users the owner
+    /// still trusts; any other api user loses its pin.
+    pub api_user_pins: Vec<ApiUserPinCommand>,
+}
+
+pub struct ResourceWrappedDekCommand {
+    pub resource_id: Uuid,
+    pub wrapped_dek: WrappedDekPayload,
+}
+
+pub struct ApiUserPinCommand {
+    pub api_user_id: Uuid,
+    pub kek_pin_hex: String,
+}
+
+pub struct OwnerWrappedDek {
+    pub resource_id: Uuid,
+    pub wrapped_dek: WrappedDekPayload,
 }
 
 pub struct CreateApiUserCommand {
@@ -56,6 +80,7 @@ pub struct CreateApiUserCommand {
     pub kek_public_key: String,
     pub encrypted_label: EncryptedPayload,
     pub encrypted_label_deks: Vec<WrappedDekPayload>,
+    pub kek_pin_hex: Option<String>,
 }
 
 pub struct ProvisionApiUserDekCommand {
@@ -109,6 +134,7 @@ pub struct LinkedPrincipal {
     pub username: Option<String>,
     pub latest_kek_epoch_version: i32,
     pub latest_kek_public_key: String,
+    pub kek_pin_hex: Option<String>,
 }
 
 pub struct ApiUserRecord {
@@ -118,6 +144,7 @@ pub struct ApiUserRecord {
     pub id: Uuid,
     pub latest_kek_epoch_version: i32,
     pub latest_kek_public_key: String,
+    pub kek_pin_hex: Option<String>,
     pub updated_at: String,
     pub username: String,
 }
@@ -130,6 +157,10 @@ struct Claims {
     email: String,
     principal_kind: PrincipalKind,
     token_type: TokenType,
+    /// The owner's session version at issue (0 for api users, and in
+    /// tokens from before this claim existed).
+    #[serde(default)]
+    session_version: i32,
     exp: usize,
 }
 
@@ -176,11 +207,54 @@ impl AuthService {
         }
     }
 
+    /// Checks the signature, expiry and type of an access token only. Use
+    /// `authenticate_access_token_current` to also refuse revoked tokens.
+    #[cfg(test)]
     pub fn authenticate_access_token(&self, token: &str) -> Result<AuthenticatedUser> {
         self.authenticate_token(token, TokenType::Access)
+            .map(|(user, _)| user)
     }
 
-    fn authenticate_refresh_token(&self, token: &str) -> Result<AuthenticatedUser> {
+    /// An access token that is valid and not revoked: its user still exists
+    /// with the same session version (no password change since), or its api
+    /// user still exists.
+    pub async fn authenticate_access_token_current(
+        &self,
+        token: &str,
+    ) -> Result<AuthenticatedUser> {
+        let (user, session_version) = self.authenticate_token(token, TokenType::Access)?;
+        self.ensure_not_revoked(&user, session_version).await?;
+        Ok(user)
+    }
+
+    async fn ensure_not_revoked(
+        &self,
+        user: &AuthenticatedUser,
+        session_version: i32,
+    ) -> Result<()> {
+        let revoked = || AppError::Auth("the session was revoked".to_string());
+        match user.principal_kind {
+            PrincipalKind::User => {
+                let owner = repository::find_user_by_id(&self.db.connection, user.owner_user_id)
+                    .await?
+                    .ok_or_else(revoked)?;
+                if user.principal_id != user.owner_user_id
+                    || owner.session_version != session_version
+                {
+                    return Err(revoked());
+                }
+            }
+            PrincipalKind::ApiUser => {
+                repository::find_api_user_by_id(&self.db.connection, user.principal_id)
+                    .await?
+                    .filter(|api_user| api_user.user_id == user.owner_user_id)
+                    .ok_or_else(revoked)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn authenticate_refresh_token(&self, token: &str) -> Result<(AuthenticatedUser, i32)> {
         self.authenticate_token(token, TokenType::Refresh)
     }
 
@@ -188,7 +262,7 @@ impl AuthService {
         &self,
         token: &str,
         required_token_type: TokenType,
-    ) -> Result<AuthenticatedUser> {
+    ) -> Result<(AuthenticatedUser, i32)> {
         let token_data = decode::<Claims>(
             token,
             &DecodingKey::from_secret(self.jwt_secret.as_bytes()),
@@ -205,17 +279,21 @@ impl AuthService {
             return Err(AppError::Auth(message.to_string()));
         }
 
-        Ok(AuthenticatedUser {
-            principal_id: Uuid::parse_str(&token_data.claims.sub)
-                .map_err(|_| AppError::Auth("invalid bearer token".to_string()))?,
-            owner_user_id: Uuid::parse_str(&token_data.claims.owner_user_id)
-                .map_err(|_| AppError::Auth("invalid bearer token".to_string()))?,
-            principal_kind: token_data.claims.principal_kind,
-        })
+        Ok((
+            AuthenticatedUser {
+                principal_id: Uuid::parse_str(&token_data.claims.sub)
+                    .map_err(|_| AppError::Auth("invalid bearer token".to_string()))?,
+                owner_user_id: Uuid::parse_str(&token_data.claims.owner_user_id)
+                    .map_err(|_| AppError::Auth("invalid bearer token".to_string()))?,
+                principal_kind: token_data.claims.principal_kind,
+            },
+            token_data.claims.session_version,
+        ))
     }
 
     pub async fn refresh_session(&self, refresh_token: &str) -> Result<AuthSession> {
-        let authenticated_user = self.authenticate_refresh_token(refresh_token)?;
+        let (authenticated_user, session_version) =
+            self.authenticate_refresh_token(refresh_token)?;
 
         match authenticated_user.principal_kind {
             PrincipalKind::User => {
@@ -224,6 +302,10 @@ impl AuthService {
                     authenticated_user.owner_user_id,
                 )
                 .await?
+                .filter(|user| {
+                    user.session_version == session_version
+                        && authenticated_user.principal_id == user.id
+                })
                 .ok_or_else(|| AppError::Auth("invalid bearer token".to_string()))?;
                 let kek_metadatas = repository::list_kek_metadata_for_user(
                     &self.db.connection,
@@ -409,13 +491,20 @@ impl AuthService {
         .await
     }
 
+    /// Changes the password in one transaction: checks the current auth
+    /// key, stores the new one, registers the new KEK, replaces every wrap of
+    /// the owner with its rewrapped copy for the new KEK and re-pins the api
+    /// users. It fails (and changes nothing) unless afterwards no wrap of the
+    /// owner is left on an older KEK. All earlier sessions are revoked.
     pub async fn rotate_password(
         &self,
         authenticated_user: &AuthenticatedUser,
         command: RotatePasswordCommand,
     ) -> Result<AuthSession> {
         require_user_principal(authenticated_user)?;
+        let owner_id = authenticated_user.owner_user_id;
 
+        validate_auth_key(&command.current_auth_key)?;
         validate_auth_key(&command.new_auth_key)?;
         let kek_public_key = normalize_kek_public_key(&command.kek_public_key)?;
 
@@ -425,17 +514,48 @@ impl AuthService {
             .begin()
             .await
             .map_err(|e| AppError::Database(e.into()))?;
-        let user = repository::find_user_by_id(&transaction, authenticated_user.owner_user_id)
-            .await?
+        // Locks the user row, so two rotations of one account run one after the other.
+        let user = Users::find_by_id(owner_id)
+            .lock_exclusive()
+            .one(&transaction)
+            .await
+            .map_err(|e| AppError::Database(e.into()))?
             .ok_or_else(|| AppError::Auth("invalid bearer token".to_string()))?;
-        let next_epoch_version = repository::next_kek_epoch_version_for_user(
-            &transaction,
-            authenticated_user.principal_id,
-        )
-        .await?;
+        assert_auth_key_matches(&command.current_auth_key, &user.auth_key_hash)?;
+
+        let existing_keks = repository::list_kek_metadata_for_user(&transaction, owner_id).await?;
+        if existing_keks
+            .iter()
+            .any(|metadata| metadata.kek_public_key == kek_public_key)
+        {
+            return Err(AppError::Validation(
+                "the new password must differ from the current and earlier passwords".to_string(),
+            ));
+        }
+        let next_epoch_version = existing_keks
+            .iter()
+            .map(|metadata| metadata.kek_epoch_version)
+            .max()
+            .unwrap_or(0)
+            + 1;
         let now = Utc::now().fixed_offset();
 
-        let updated_user = repository::update_user_auth_key_hash(
+        let owned_resource_ids: std::collections::HashSet<Uuid> = Deks::find()
+            .filter(deks_entity::Column::UserId.eq(owner_id))
+            .all(&transaction)
+            .await
+            .map_err(|e| AppError::Database(e.into()))?
+            .into_iter()
+            .map(|row| row.resource_id)
+            .collect();
+        let rewrapped = validate_owner_rewraps(
+            command.rewrapped_deks,
+            owner_id,
+            &kek_public_key,
+            &owned_resource_ids,
+        )?;
+
+        let updated_user = repository::rotate_user_auth_key_hash(
             &transaction,
             user,
             hash_auth_key(&command.new_auth_key),
@@ -443,23 +563,55 @@ impl AuthService {
         .await?;
         repository::insert_kek_metadata(
             &transaction,
-            authenticated_user.principal_id,
-            kek_public_key,
+            owner_id,
+            kek_public_key.clone(),
             next_epoch_version,
             now,
         )
         .await?;
+        deks::upsert_wrapped_deks(&transaction, rewrapped, now).await?;
+
+        let stale_wraps = Deks::find()
+            .filter(deks_entity::Column::UserId.eq(owner_id))
+            .filter(deks_entity::Column::KekPublicKey.ne(kek_public_key.clone()))
+            .count(&transaction)
+            .await
+            .map_err(|e| AppError::Database(e.into()))?;
+        if stale_wraps > 0 {
+            transaction
+                .rollback()
+                .await
+                .map_err(|e| AppError::Database(e.into()))?;
+            return Err(AppError::Conflict(format!(
+                "{stale_wraps} record(s) were not rewrapped for the new password (they changed meanwhile); fetch the wraps again and retry"
+            )));
+        }
+
+        let mut pins: std::collections::HashMap<Uuid, String> = std::collections::HashMap::new();
+        for pin in command.api_user_pins {
+            pins.insert(pin.api_user_id, normalize_kek_pin(&pin.kek_pin_hex)?);
+        }
+        let api_users = repository::list_api_users_for_owner(&transaction, owner_id).await?;
+        if let Some(unknown) = pins
+            .keys()
+            .find(|id| !api_users.iter().any(|api_user| api_user.id == **id))
+        {
+            return Err(AppError::Validation(format!(
+                "apiUserPins names {unknown}, which is not an api user of this account"
+            )));
+        }
+        for api_user in api_users {
+            let pin = pins.remove(&api_user.id);
+            repository::set_api_user_pin(&transaction, api_user, pin).await?;
+        }
 
         transaction
             .commit()
             .await
             .map_err(|e| AppError::Database(e.into()))?;
 
-        let kek_metadatas = repository::list_kek_metadata_for_user(
-            &self.db.connection,
-            authenticated_user.principal_id,
-        )
-        .await?;
+        let kek_metadatas =
+            repository::list_kek_metadata_for_user(&self.db.connection, owner_id).await?;
 
         self.build_auth_session(
             &updated_user,
@@ -473,6 +625,86 @@ impl AuthService {
             kek_metadatas,
         )
         .await
+    }
+
+    /// Every wrapped DEK of the signed-in owner (all resource kinds,
+    /// including api-user labels and the settings row): what a password
+    /// change has to rewrap.
+    pub async fn list_owner_deks(
+        &self,
+        authenticated_user: &AuthenticatedUser,
+    ) -> Result<Vec<OwnerWrappedDek>> {
+        require_user_principal(authenticated_user)?;
+
+        Ok(Deks::find()
+            .filter(deks_entity::Column::UserId.eq(authenticated_user.owner_user_id))
+            .all(&self.db.connection)
+            .await
+            .map_err(|e| AppError::Database(e.into()))?
+            .into_iter()
+            .map(|row| OwnerWrappedDek {
+                resource_id: row.resource_id,
+                wrapped_dek: crate::handlers::dek_support::to_wrapped_dek_payload(row),
+            })
+            .collect())
+    }
+
+    /// Replaces wraps of the owner that are still on an older KEK with copies
+    /// for the latest one (a record written by another device while the
+    /// password changed). Only existing wraps of the owner are touched.
+    pub async fn rewrap_owner_deks(
+        &self,
+        authenticated_user: &AuthenticatedUser,
+        rewrapped_deks: Vec<ResourceWrappedDekCommand>,
+    ) -> Result<u64> {
+        require_user_principal(authenticated_user)?;
+        let owner_id = authenticated_user.owner_user_id;
+        let latest_kek = repository::list_kek_metadata_for_user(&self.db.connection, owner_id)
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                AppError::Internal("missing kek metadata for the account".to_string())
+            })?;
+        let owned_resource_ids: std::collections::HashSet<Uuid> = Deks::find()
+            .filter(deks_entity::Column::UserId.eq(owner_id))
+            .all(&self.db.connection)
+            .await
+            .map_err(|e| AppError::Database(e.into()))?
+            .into_iter()
+            .map(|row| row.resource_id)
+            .collect();
+        let rewrapped = validate_owner_rewraps(
+            rewrapped_deks,
+            owner_id,
+            &latest_kek.kek_public_key,
+            &owned_resource_ids,
+        )?;
+        let count = rewrapped.len() as u64;
+        deks::upsert_wrapped_deks(&self.db.connection, rewrapped, Utc::now().fixed_offset())
+            .await?;
+        Ok(count)
+    }
+
+    /// Stores the owner's pin of an api user's KEK (see the migration that
+    /// added `kek_pin_hex`). The server can't check it; the owner's client does.
+    pub async fn set_api_user_pin(
+        &self,
+        authenticated_user: &AuthenticatedUser,
+        api_user_id: Uuid,
+        kek_pin_hex: &str,
+    ) -> Result<ApiUserRecord> {
+        require_user_principal(authenticated_user)?;
+        let pin = normalize_kek_pin(kek_pin_hex)?;
+        let api_user = repository::find_api_user_by_id(&self.db.connection, api_user_id)
+            .await?
+            .filter(|api_user| api_user.user_id == authenticated_user.owner_user_id)
+            .ok_or_else(|| AppError::NotFound("api user not found".to_string()))?;
+        let api_user =
+            repository::set_api_user_pin(&self.db.connection, api_user, Some(pin)).await?;
+
+        self.build_api_user_record(authenticated_user.principal_id, api_user)
+            .await
     }
 
     pub async fn list_linked_principals(
@@ -575,6 +807,11 @@ impl AuthService {
         let kek_public_key = normalize_kek_public_key(&command.kek_public_key)?;
         validate_encrypted_payload(&command.encrypted_label, "encryptedLabel")?;
         let label_deks = map_wrapped_deks(&command.encrypted_label_deks)?;
+        let kek_pin_hex = command
+            .kek_pin_hex
+            .as_deref()
+            .map(normalize_kek_pin)
+            .transpose()?;
 
         if repository::find_api_user_by_id(&self.db.connection, command.api_user_id)
             .await?
@@ -630,6 +867,7 @@ impl AuthService {
                     .trim()
                     .to_ascii_lowercase(),
                 label_version: command.encrypted_label.version,
+                kek_pin_hex,
                 created_at: now,
                 updated_at: now,
             },
@@ -848,6 +1086,7 @@ impl AuthService {
             id: api_user.id,
             latest_kek_epoch_version: latest_kek.kek_epoch_version,
             latest_kek_public_key: latest_kek.kek_public_key,
+            kek_pin_hex: api_user.kek_pin_hex,
             updated_at: api_user.updated_at.to_rfc3339(),
             username: api_user.username,
         })
@@ -874,6 +1113,10 @@ impl AuthService {
             email: owner_user.email.clone(),
             principal_kind: current_principal.kind,
             token_type,
+            session_version: match current_principal.kind {
+                PrincipalKind::User => owner_user.session_version,
+                PrincipalKind::ApiUser => 0,
+            },
             exp: expires_at.timestamp() as usize,
         };
 
@@ -944,6 +1187,58 @@ fn assert_auth_key_matches(auth_key: &str, auth_key_hash: &str) -> Result<()> {
     Ok(())
 }
 
+/// A pin is an HMAC-SHA256 tag: 32 bytes, hex.
+fn normalize_kek_pin(kek_pin_hex: &str) -> Result<String> {
+    let normalized = kek_pin_hex.trim().to_ascii_lowercase();
+    match hex::decode(&normalized) {
+        Ok(bytes) if bytes.len() == 32 => Ok(normalized),
+        _ => Err(AppError::Validation(
+            "kekPinHex must be 32 bytes of hex".to_string(),
+        )),
+    }
+}
+
+/// Checks rewrapped DEKs of the owner: each targets the owner and
+/// `kek_public_key`, names a resource the owner already has a wrap for, and
+/// appears once.
+fn validate_owner_rewraps(
+    rewrapped_deks: Vec<ResourceWrappedDekCommand>,
+    owner_id: Uuid,
+    kek_public_key: &str,
+    owned_resource_ids: &std::collections::HashSet<Uuid>,
+) -> Result<Vec<deks::ResourceWrappedDek>> {
+    let mut seen = std::collections::HashSet::new();
+    let mut output = Vec::with_capacity(rewrapped_deks.len());
+    for entry in rewrapped_deks {
+        let wrapped_dek = crate::models::map_wrapped_dek(&entry.wrapped_dek)?;
+        if wrapped_dek.user_id != owner_id {
+            return Err(AppError::Validation(
+                "rewrappedDeks must all be wrapped for the account owner".to_string(),
+            ));
+        }
+        if wrapped_dek.kek_public_key != kek_public_key {
+            return Err(AppError::Validation(
+                "rewrappedDeks must all be wrapped for the new KEK".to_string(),
+            ));
+        }
+        if !owned_resource_ids.contains(&entry.resource_id) {
+            return Err(AppError::Validation(
+                "rewrappedDeks names a resource the account has no key for".to_string(),
+            ));
+        }
+        if !seen.insert(entry.resource_id) {
+            return Err(AppError::Validation(
+                "rewrappedDeks names a resource twice".to_string(),
+            ));
+        }
+        output.push(deks::ResourceWrappedDek {
+            resource_id: entry.resource_id,
+            wrapped_dek,
+        });
+    }
+    Ok(output)
+}
+
 fn normalize_auth_salt(auth_salt: &str) -> Result<String> {
     const AUTH_SALT_BYTES: usize = 16;
 
@@ -991,6 +1286,7 @@ fn map_linked_principal(
         username: linked_principal.principal.username,
         latest_kek_epoch_version: linked_principal.latest_kek.kek_epoch_version,
         latest_kek_public_key: linked_principal.latest_kek.kek_public_key,
+        kek_pin_hex: linked_principal.kek_pin_hex,
     })
 }
 
@@ -1316,6 +1612,7 @@ mod tests {
             email: "person@example.com".to_string(),
             auth_key_hash: "unused".to_string(),
             auth_salt: None,
+            session_version: 0,
             created_at: chrono::Utc::now().fixed_offset(),
             updated_at: chrono::Utc::now().fixed_offset(),
         };
@@ -1341,5 +1638,133 @@ mod tests {
             .issue_token(&principal, &owner, TokenType::Refresh)
             .unwrap();
         assert!(service.authenticate_access_token(&refresh_token).is_err());
+    }
+
+    fn test_service(secret: &str, access_ttl_minutes: i64) -> AuthService {
+        AuthService {
+            db: Database {
+                connection: sea_orm::DatabaseConnection::Disconnected,
+            },
+            jwt_secret: secret.to_string(),
+            access_ttl_minutes,
+            refresh_ttl_minutes: 43_200,
+        }
+    }
+
+    fn test_principal() -> (users::Model, repository::PrincipalRecord) {
+        let owner_id = Uuid::new_v4();
+        let owner = users::Model {
+            id: owner_id,
+            email: "person@example.com".to_string(),
+            auth_key_hash: "unused".to_string(),
+            auth_salt: None,
+            session_version: 0,
+            created_at: chrono::Utc::now().fixed_offset(),
+            updated_at: chrono::Utc::now().fixed_offset(),
+        };
+        let principal = repository::PrincipalRecord {
+            principal_id: owner_id,
+            owner_user_id: owner_id,
+            kind: PrincipalKind::User,
+            email: Some(owner.email.clone()),
+            username: None,
+        };
+        (owner, principal)
+    }
+
+    fn b64url(bytes: &[u8]) -> String {
+        base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, bytes)
+    }
+
+    #[test]
+    fn access_token_cannot_be_used_as_refresh_token() {
+        let service = test_service("test-secret-for-unit-tests", 15);
+        let (owner, principal) = test_principal();
+        let access = service
+            .issue_token(&principal, &owner, TokenType::Access)
+            .unwrap();
+
+        assert!(service.authenticate_refresh_token(&access).is_err());
+    }
+
+    #[test]
+    fn token_signed_with_another_secret_is_rejected() {
+        let (owner, principal) = test_principal();
+        let forged = test_service("attacker-secret", 15)
+            .issue_token(&principal, &owner, TokenType::Access)
+            .unwrap();
+
+        assert!(
+            test_service("test-secret-for-unit-tests", 15)
+                .authenticate_access_token(&forged)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn token_with_changed_claims_is_rejected() {
+        let service = test_service("test-secret-for-unit-tests", 15);
+        let (owner, principal) = test_principal();
+        let token = service
+            .issue_token(&principal, &owner, TokenType::Access)
+            .unwrap();
+        let parts: Vec<&str> = token.split('.').collect();
+
+        // Same signature, but the claims now name another user.
+        let other = Uuid::new_v4().to_string();
+        let claims = serde_json::json!({
+            "sub": other,
+            "ownerUserId": other,
+            "email": "victim@example.com",
+            "principalKind": "user",
+            "tokenType": "access",
+            "exp": (Utc::now().timestamp() + 600) as usize,
+        });
+        let tampered = format!(
+            "{}.{}.{}",
+            parts[0],
+            b64url(claims.to_string().as_bytes()),
+            parts[2]
+        );
+
+        assert!(service.authenticate_access_token(&tampered).is_err());
+    }
+
+    #[test]
+    fn unsigned_alg_none_token_is_rejected() {
+        let service = test_service("test-secret-for-unit-tests", 15);
+        let id = Uuid::new_v4().to_string();
+        let header = b64url(br#"{"alg":"none","typ":"JWT"}"#);
+        let claims = serde_json::json!({
+            "sub": id,
+            "ownerUserId": id,
+            "email": "victim@example.com",
+            "principalKind": "user",
+            "tokenType": "access",
+            "exp": (Utc::now().timestamp() + 600) as usize,
+        });
+        let token = format!("{header}.{}.", b64url(claims.to_string().as_bytes()));
+
+        assert!(service.authenticate_access_token(&token).is_err());
+    }
+
+    #[test]
+    fn expired_token_is_rejected() {
+        // Ten minutes in the past, well beyond jsonwebtoken's 60 s leeway.
+        let service = test_service("test-secret-for-unit-tests", -10);
+        let (owner, principal) = test_principal();
+        let token = service
+            .issue_token(&principal, &owner, TokenType::Access)
+            .unwrap();
+
+        assert!(service.authenticate_access_token(&token).is_err());
+    }
+
+    #[test]
+    fn auth_key_hash_comparison_rejects_prefix_and_empty_hash() {
+        let hash = hash_auth_key(&"k".repeat(64));
+
+        assert!(assert_auth_key_matches(&"k".repeat(64), &hash[..64]).is_err());
+        assert!(assert_auth_key_matches(&"k".repeat(64), "").is_err());
     }
 }

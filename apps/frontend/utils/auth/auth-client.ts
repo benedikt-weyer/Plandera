@@ -84,11 +84,12 @@ export const forgotPasswordClient = async (formData: FormData): Promise<{ error?
 };
 
 export const resetPasswordClient = async (formData: FormData): Promise<{ error?: string; success?: string }> => {
+  const currentPassword = formData.get("currentPassword") as string;
   const password = formData.get("password") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
 
-  if (!password || !confirmPassword) {
-    return { error: "Password and confirm password are required" };
+  if (!currentPassword || !password || !confirmPassword) {
+    return { error: "Current password, new password and confirmation are required" };
   }
 
   if (password !== confirmPassword) {
@@ -98,11 +99,12 @@ export const resetPasswordClient = async (formData: FormData): Promise<{ error?:
   try {
     const backend = getBackend();
     const { error } = await backend.auth.updatePassword({
+      currentPassword,
       password,
     });
 
     if (error) {
-      return { error: "Password update failed" };
+      return { error };
     }
 
     return { success: "Password updated" };

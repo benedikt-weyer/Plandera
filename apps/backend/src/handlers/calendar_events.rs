@@ -93,7 +93,13 @@ pub async fn create_event(
         request.version,
         "payload",
     )?;
-    dek_support::require_wraps(&request.wrapped_deks)?;
+    let wrapped_deks = dek_support::check_wraps(
+        &app_state.db.connection,
+        &authenticated_user,
+        &request.wrapped_deks,
+        true,
+    )
+    .await?;
 
     if let Some(id) = request.id {
         if let Some(existing) = CalendarEvents::find_by_id(id)
@@ -102,7 +108,13 @@ pub async fn create_event(
             .await
             .map_err(|e| crate::errors::AppError::Database(e.into()))?
         {
-            // A replayed create (the client never saw the first response): answer it again.
+            // A replayed create (the client never saw the first response): answer it
+            // again, but only to a principal that can reach the record.
+            dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id])
+                .await
+                .map_err(|_| {
+                    crate::errors::AppError::Conflict(format!("The id {id} is already in use"))
+                })?;
             let mut response: CalendarEventResponse = existing.into();
             response.wrapped_dek = dek_support::attach_current_wrap(
                 &app_state.db.connection,
@@ -134,13 +146,7 @@ pub async fn create_event(
         .map_err(|e| crate::errors::AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    dek_support::insert_wraps(
-        &app_state.db.connection,
-        event.id,
-        &request.wrapped_deks,
-        now,
-    )
-    .await?;
+    dek_support::insert_wraps(&app_state.db.connection, event.id, &wrapped_deks, now).await?;
     let own_wrap = dek_support::attach_current_wrap(
         &app_state.db.connection,
         event.id,
@@ -189,6 +195,25 @@ pub async fn update_event(
         .await
         .map_err(|e| crate::errors::AppError::Database(e.into()))?
         .ok_or_else(|| crate::errors::AppError::NotFound("Calendar event not found".to_string()))?;
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id]).await?;
+    let content_changed = request.ciphertext_hex.is_some();
+    let checked_wraps = match &request.wrapped_deks {
+        Some(wrapped_deks) => Some(
+            dek_support::check_wraps(
+                &app_state.db.connection,
+                &authenticated_user,
+                wrapped_deks,
+                content_changed,
+            )
+            .await?,
+        ),
+        None if content_changed => {
+            return Err(crate::errors::AppError::Validation(
+                "new content must come with its wrappedDeks".to_string(),
+            ));
+        }
+        None => None,
+    };
 
     let mut event_active: calendar_events::ActiveModel = event.into();
 
@@ -211,8 +236,10 @@ pub async fn update_event(
         .map_err(|e| crate::errors::AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    if let Some(wrapped_deks) = &request.wrapped_deks {
-        dek_support::require_wraps(wrapped_deks)?;
+    if let Some(wrapped_deks) = &checked_wraps {
+        if content_changed {
+            dek_support::drop_other_wraps(&app_state.db.connection, id, wrapped_deks).await?;
+        }
         dek_support::replace_wraps(
             &app_state.db.connection,
             updated_event.id,
@@ -261,6 +288,20 @@ pub async fn delete_event(
     Path(id): Path<Uuid>,
 ) -> Result<Json<ApiResponse<()>>> {
     let connection_id = extract_connection_id(&headers);
+    // Deleting an event also deletes its countdowns (ON DELETE CASCADE).
+    let countdown_ids: Vec<Uuid> = Countdowns::find()
+        .filter(crate::entities::countdowns::Column::UserId.eq(authenticated_user.owner_user_id))
+        .filter(crate::entities::countdowns::Column::EventId.eq(id))
+        .select_only()
+        .column(crate::entities::countdowns::Column::Id)
+        .into_tuple()
+        .all(&app_state.db.connection)
+        .await
+        .map_err(|e| crate::errors::AppError::Database(e.into()))?;
+    let mut reached_ids = countdown_ids;
+    reached_ids.push(id);
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &reached_ids)
+        .await?;
 
     let result = CalendarEvents::delete_by_id(id)
         .filter(calendar_events::Column::UserId.eq(authenticated_user.owner_user_id))

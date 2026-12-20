@@ -519,12 +519,10 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
 }
 
 // Change user password
-export async function changePassword(newPassword: string): Promise<void> {
-  try {
-    const backend = getBackend();
-    await backend.auth.updatePassword({ password: newPassword });
-  } catch (error) {
-    console.error('Failed to change password:', error);
-    throw error;
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const backend = getBackend();
+  const { error } = await backend.auth.updatePassword({ currentPassword, password: newPassword });
+  if (error) {
+    throw new Error(error);
   }
 }

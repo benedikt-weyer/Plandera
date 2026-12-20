@@ -85,7 +85,16 @@ pub async fn update_user_settings(
         payload.version,
         "payload",
     )?;
-    dek_support::require_wraps(&payload.wrapped_deks)?;
+    // The settings belong to the owner; an api user may read them if they
+    // were shared with it, but not replace them.
+    dek_support::require_owner_principal(&authenticated_user)?;
+    let wrapped_deks = dek_support::check_wraps(
+        &app_state.db.connection,
+        &authenticated_user,
+        &payload.wrapped_deks,
+        true,
+    )
+    .await?;
 
     let existing_settings = UserSettings::find()
         .filter(user_settings::Column::UserId.eq(authenticated_user.owner_user_id))
@@ -119,10 +128,16 @@ pub async fn update_user_settings(
     };
 
     let now_fixed = chrono::Utc::now().fixed_offset();
+    dek_support::drop_other_wraps(
+        &app_state.db.connection,
+        authenticated_user.owner_user_id,
+        &wrapped_deks,
+    )
+    .await?;
     dek_support::replace_wraps(
         &app_state.db.connection,
         authenticated_user.owner_user_id,
-        &payload.wrapped_deks,
+        &wrapped_deks,
         now_fixed,
     )
     .await?;

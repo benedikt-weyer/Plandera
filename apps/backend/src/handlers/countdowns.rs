@@ -22,17 +22,21 @@ use crate::{
 
 async fn ensure_event_access(
     db: &DatabaseConnection,
-    owner_user_id: Uuid,
+    authenticated_user: &AuthenticatedUser,
     event_id: Uuid,
 ) -> Result<()> {
     let event_exists = CalendarEvents::find_by_id(event_id)
-        .filter(calendar_events::Column::UserId.eq(owner_user_id))
+        .filter(calendar_events::Column::UserId.eq(authenticated_user.owner_user_id))
         .one(db)
         .await
         .map_err(|e| AppError::Database(e.into()))?
         .is_some();
 
-    if event_exists {
+    if event_exists
+        && dek_support::require_access(db, authenticated_user, &[event_id])
+            .await
+            .is_ok()
+    {
         Ok(())
     } else {
         Err(AppError::Validation(
@@ -107,7 +111,7 @@ pub async fn create_countdown(
     let connection_id = extract_connection_id(&headers);
     ensure_event_access(
         &app_state.db.connection,
-        authenticated_user.owner_user_id,
+        &authenticated_user,
         request.event_id,
     )
     .await?;
@@ -118,7 +122,13 @@ pub async fn create_countdown(
         request.version,
         "payload",
     )?;
-    dek_support::require_wraps(&request.wrapped_deks)?;
+    let wrapped_deks = dek_support::check_wraps(
+        &app_state.db.connection,
+        &authenticated_user,
+        &request.wrapped_deks,
+        true,
+    )
+    .await?;
 
     if let Some(id) = request.id {
         if let Some(existing) = Countdowns::find_by_id(id)
@@ -127,7 +137,13 @@ pub async fn create_countdown(
             .await
             .map_err(|e| crate::errors::AppError::Database(e.into()))?
         {
-            // A replayed create (the client never saw the first response): answer it again.
+            // A replayed create (the client never saw the first response): answer it
+            // again, but only to a principal that can reach the record.
+            dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id])
+                .await
+                .map_err(|_| {
+                    crate::errors::AppError::Conflict(format!("The id {id} is already in use"))
+                })?;
             let mut response: CountdownResponse = existing.into();
             response.wrapped_dek = dek_support::attach_current_wrap(
                 &app_state.db.connection,
@@ -160,13 +176,7 @@ pub async fn create_countdown(
         .map_err(|e| AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    dek_support::insert_wraps(
-        &app_state.db.connection,
-        countdown.id,
-        &request.wrapped_deks,
-        now,
-    )
-    .await?;
+    dek_support::insert_wraps(&app_state.db.connection, countdown.id, &wrapped_deks, now).await?;
     let own_wrap = dek_support::attach_current_wrap(
         &app_state.db.connection,
         countdown.id,
@@ -205,12 +215,7 @@ pub async fn update_countdown(
     let connection_id = extract_connection_id(&headers);
 
     if let Some(event_id) = request.event_id {
-        ensure_event_access(
-            &app_state.db.connection,
-            authenticated_user.owner_user_id,
-            event_id,
-        )
-        .await?;
+        ensure_event_access(&app_state.db.connection, &authenticated_user, event_id).await?;
     }
 
     let countdown = Countdowns::find_by_id(id)
@@ -219,6 +224,25 @@ pub async fn update_countdown(
         .await
         .map_err(|e| AppError::Database(e.into()))?
         .ok_or_else(|| AppError::NotFound("Countdown not found".to_string()))?;
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id]).await?;
+    let content_changed = request.ciphertext_hex.is_some();
+    let checked_wraps = match &request.wrapped_deks {
+        Some(wrapped_deks) => Some(
+            dek_support::check_wraps(
+                &app_state.db.connection,
+                &authenticated_user,
+                wrapped_deks,
+                content_changed,
+            )
+            .await?,
+        ),
+        None if content_changed => {
+            return Err(crate::errors::AppError::Validation(
+                "new content must come with its wrappedDeks".to_string(),
+            ));
+        }
+        None => None,
+    };
 
     let mut countdown_active: countdowns::ActiveModel = countdown.into();
 
@@ -244,8 +268,10 @@ pub async fn update_countdown(
         .map_err(|e| AppError::Database(e.into()))?;
 
     let now = chrono::Utc::now().fixed_offset();
-    if let Some(wrapped_deks) = &request.wrapped_deks {
-        dek_support::require_wraps(wrapped_deks)?;
+    if let Some(wrapped_deks) = &checked_wraps {
+        if content_changed {
+            dek_support::drop_other_wraps(&app_state.db.connection, id, wrapped_deks).await?;
+        }
         dek_support::replace_wraps(
             &app_state.db.connection,
             updated_countdown.id,
@@ -289,6 +315,7 @@ pub async fn delete_countdown(
     Path(id): Path<Uuid>,
 ) -> Result<Json<ApiResponse<()>>> {
     let connection_id = extract_connection_id(&headers);
+    dek_support::require_access(&app_state.db.connection, &authenticated_user, &[id]).await?;
 
     let result = Countdowns::delete_by_id(id)
         .filter(countdowns::Column::UserId.eq(authenticated_user.owner_user_id))

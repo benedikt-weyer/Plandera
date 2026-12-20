@@ -13,7 +13,10 @@ pub async fn auth_middleware(
 ) -> Result<Response, AppError> {
     let (mut parts, body) = req.into_parts();
     let token = extract_bearer_token(&parts)?;
-    let authenticated_user = app_state.auth_service.authenticate_access_token(token)?;
+    let authenticated_user = app_state
+        .auth_service
+        .authenticate_access_token_current(token)
+        .await?;
 
     parts.extensions.insert(authenticated_user);
     req = Request::from_parts(parts, body);

@@ -54,21 +54,39 @@ import {
   decryptJsonWithWrappedDek,
   encryptJsonForRecipients,
 } from '../cryptography/encryption';
+import { resolveVerifiedRecipients, type CurrentPrincipal, type RecipientPrincipal } from '../cryptography/recipients';
 
 type RecordLike = RecordCiphertext & { wrapped_dek?: WrappedDekPayload };
 
 export class DecryptedBackendImpl implements DecryptedBackendInterface {
+  private verifiedRecipients: Promise<Record<string, string>> | null = null;
+
   constructor(
     private backend: BackendInterface,
     private cryptKey: CryptKey,
-    /** principal id -> kek public key, for everyone a new/updated record should be readable by. */
-    private recipients: Record<string, string>,
+    /** The signed-in principal and the account's principals as the server reported them. */
+    private principals: { current: CurrentPrincipal; linked: RecipientPrincipal[] } | null,
   ) {}
 
   // --- generic per-record encrypt/decrypt ---------------------------------
 
+  /** Everyone a new/updated record is encrypted for, after checking the server's keys. */
+  private recipients(): Promise<Record<string, string>> {
+    if (!this.principals) {
+      return Promise.reject(new Error('No session: cannot tell whom to encrypt for. Sign in again.'));
+    }
+    if (!this.verifiedRecipients) {
+      this.verifiedRecipients = resolveVerifiedRecipients(this.cryptKey, this.principals.current, this.principals.linked);
+      // A failed check is not cached, so a fixed session can be retried.
+      this.verifiedRecipients.catch(() => {
+        this.verifiedRecipients = null;
+      });
+    }
+    return this.verifiedRecipients;
+  }
+
   private async encryptItemData(data: unknown): Promise<EncryptedRecordPayload> {
-    return encryptJsonForRecipients(data, this.recipients);
+    return encryptJsonForRecipients(data, await this.recipients());
   }
 
   private async decryptItemData<T>(encrypted: RecordLike): Promise<T> {

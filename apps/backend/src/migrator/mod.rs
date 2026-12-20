@@ -16,6 +16,7 @@ pub mod m20260101_000013_migrate_resource_tables_to_dek_model;
 pub mod m20261218_000014_create_session_handovers_table;
 pub mod m20261218_000015_create_entitlements_table;
 pub mod m20261219_000016_create_plan_settings_table;
+pub mod m20261220_000017_add_session_version_and_api_user_pins;
 
 pub struct Migrator;
 
@@ -39,6 +40,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261218_000014_create_session_handovers_table::Migration),
             Box::new(m20261218_000015_create_entitlements_table::Migration),
             Box::new(m20261219_000016_create_plan_settings_table::Migration),
+            Box::new(m20261220_000017_add_session_version_and_api_user_pins::Migration),
         ]
     }
 }

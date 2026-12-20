@@ -3,10 +3,13 @@
 import { getBackend } from '@/utils/api/backend-interface';
 import { clearDecryptedBackend } from '@/utils/api/decrypted-backend';
 import {
+  computeApiUserPin,
   decryptJsonWithWrappedDek,
   encryptJsonForRecipients,
   getStoredCryptKey,
+  ownKekPublicKey,
   rewrapDekForRecipient,
+  verifyApiUserPin,
 } from '@/utils/cryptography/encryption';
 import type { ApiUser, WrappedDekPayload } from '@/utils/api/types';
 
@@ -24,6 +27,8 @@ async function syncLinkedPrincipalsAfterChange(): Promise<void> {
 
 export interface ApiUserWithLabel extends ApiUser {
   label: string;
+  /** Whether you pinned this api user's key; only then are records encrypted for it. */
+  verified: boolean;
 }
 
 function readStoredSession(): {
@@ -38,16 +43,13 @@ function readStoredSession(): {
   }
 }
 
-function ownerRecipient(): { userId: string; kekPublicKey: string } {
+/** The owner's id and own key, derived from the crypt key rather than taken from the server. */
+async function ownerRecipient(cryptKey: Uint8Array): Promise<{ userId: string; kekPublicKey: string }> {
   const session = readStoredSession();
   if (!session) {
     throw new Error('Not signed in.');
   }
-  const own = session.linkedPrincipals.find((p) => p.id === session.currentPrincipal.id);
-  if (!own) {
-    throw new Error('Missing own KEK metadata in the current session.');
-  }
-  return { userId: own.id, kekPublicKey: own.latestKekPublicKey };
+  return { userId: session.currentPrincipal.id, kekPublicKey: await ownKekPublicKey(cryptKey) };
 }
 
 export async function listApiUsers(): Promise<ApiUserWithLabel[]> {
@@ -68,7 +70,8 @@ export async function listApiUsers(): Promise<ApiUserWithLabel[]> {
       } catch {
         // Leave the placeholder label if this principal's wrap is somehow missing/invalid.
       }
-      return { ...apiUser, label };
+      const verified = await verifyApiUserPin(cryptKey, apiUser.id, apiUser.latestKekPublicKey, apiUser.kekPinHex);
+      return { ...apiUser, label, verified };
     }),
   );
 }
@@ -80,10 +83,16 @@ export async function createApiUser(label: string): Promise<{ apiUser: ApiUser; 
     throw new Error('This backend does not support API users.');
   }
 
-  const owner = ownerRecipient();
+  const cryptKey = getStoredCryptKey();
+  if (!cryptKey) {
+    throw new Error('Not signed in.');
+  }
+  const owner = await ownerRecipient(cryptKey);
   const apiUserId = crypto.randomUUID();
   const tokenHex = await backend.apiUsers.createApiToken();
   const credentials = await backend.apiUsers.deriveApiTokenCredentials(tokenHex);
+  // Pinned right away: this key was made here, so it is known to be the api user's.
+  const kekPinHex = await computeApiUserPin(cryptKey, apiUserId, credentials.kekKeyPair.kekPublicKey);
 
   const encryptedLabel = await encryptJsonForRecipients(label, {
     [owner.userId]: owner.kekPublicKey,
@@ -101,6 +110,7 @@ export async function createApiUser(label: string): Promise<{ apiUser: ApiUser; 
       version: encryptedLabel.version,
     },
     encryptedLabelDeks: encryptedLabel.wrapped_deks,
+    kekPinHex,
   });
 
   if (!response.data) {
@@ -136,6 +146,11 @@ export async function provisionApiUserAccess(apiUser: ApiUser): Promise<{ provis
   const cryptKey = getStoredCryptKey();
   if (!backend.apiUsers || !cryptKey) {
     throw new Error('Not signed in.');
+  }
+
+  // Never hand keys to an api user whose key the server could have swapped.
+  if (!(await verifyApiUserPin(cryptKey, apiUser.id, apiUser.latestKekPublicKey, apiUser.kekPinHex))) {
+    throw new Error('This api user is not trusted on this account yet. Trust it first, or create a new one.');
   }
 
   const resourceLists = await Promise.all([
@@ -196,4 +211,25 @@ export async function provisionApiUserAccess(apiUser: ApiUser): Promise<{ provis
   }
 
   return { provisioned: deks.length };
+}
+
+/**
+ * Pins the key the server currently reports for an api user, so records get
+ * encrypted for it again. Only for api users you created yourself: the pin
+ * vouches that this key is theirs. Api users made before keys were pinned,
+ * and those that lost their pin in a password change, need this once.
+ */
+export async function trustApiUser(apiUser: ApiUser): Promise<void> {
+  const backend = getBackend();
+  const cryptKey = getStoredCryptKey();
+  if (!backend.apiUsers || !cryptKey) {
+    throw new Error('Not signed in.');
+  }
+  const kekPinHex = await computeApiUserPin(cryptKey, apiUser.id, apiUser.latestKekPublicKey);
+  const response = await backend.apiUsers.setPin(apiUser.id, kekPinHex);
+  if (!response.data) {
+    throw new Error(response.error ?? 'Failed to trust api user');
+  }
+
+  await syncLinkedPrincipalsAfterChange();
 }
