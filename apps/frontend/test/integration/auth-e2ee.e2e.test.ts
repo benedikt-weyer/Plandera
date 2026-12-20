@@ -5,7 +5,10 @@
  *
  *   PLANDERA_E2E_BACKEND_URL=http://127.0.0.1:3001 npx jest test/integration
  *
- * Use a throwaway database: the test registers accounts. Skipped without the
+ * Use a throwaway database: the test registers accounts. Start the backend
+ * with TRUSTED_PROXY_HOPS=1: each raw request here then comes from its own
+ * made-up client address (X-Forwarded-For), so the suite stays under the
+ * per-IP sign-in limits it does not mean to test. Skipped without the
  * variable. It drives the real client (RustBackendImpl) for sign-up and the
  * password change, and plain HTTP for what an attacker would send.
  */
@@ -21,9 +24,11 @@ Object.assign(globalThis, {
 });
 
 import RustBackendImpl from '@/utils/api/rust-backend-impl';
+import { deriveAccountCredentials, LATEST_KDF_VERSION } from '@/utils/cryptography/kdf';
 import {
   computeApiUserPin,
   createApiToken,
+  cryptKeyToHex,
   decryptJsonWithWrappedDek,
   decryptRecord,
   deriveApiTokenCredentials,
@@ -45,11 +50,20 @@ const run = BASE ? describe : describe.skip;
 
 type Json = any;
 
-async function api(path: string, options: { token?: string; method?: string; body?: unknown } = {}) {
+/** An account's keys for a password, with the account's own password settings (KDF version). */
+async function credsFor(email: string, password: string, kdfVersion?: number) {
+  const { saltHex, kdfVersion: accountVersion } = (await api('/api/auth/salt', { body: { email } })).json.data;
+  return deriveAccountCredentials(email, password, saltHex, kdfVersion ?? accountVersion);
+}
+
+const randomIp = () => `198.51.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+
+async function api(path: string, options: { token?: string; method?: string; body?: unknown; ip?: string } = {}) {
   const response = await fetch(`${BASE}${path}`, {
     method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
     headers: {
       'Content-Type': 'application/json',
+      'X-Forwarded-For': options.ip ?? randomIp(),
       ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
     },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -270,8 +284,8 @@ run('auth and E2EE against a live backend', () => {
 
   describe('password change', () => {
     it('needs the current password', async () => {
-      const wrong = await deriveCredentials(email, 'not my password', (await api('/api/auth/salt', { body: { email } })).json.data.saltHex);
-      const next = await deriveCredentials(email, newPassword, (await api('/api/auth/salt', { body: { email } })).json.data.saltHex);
+      const wrong = await credsFor(email, 'not my password');
+      const next = await credsFor(email, newPassword);
       const rotate = await api('/api/auth/rotate-password', {
         token: ownerToken,
         body: { currentAuthKey: wrong.authKey, newAuthKey: next.authKey, kekPublicKey: await ownKekPublicKey(next.cryptKey), rewrappedDeks: [] },
@@ -283,9 +297,8 @@ run('auth and E2EE against a live backend', () => {
     });
 
     it('changes nothing unless every key is rewrapped', async () => {
-      const saltHex = (await api('/api/auth/salt', { body: { email } })).json.data.saltHex;
-      const current = await deriveCredentials(email, password, saltHex);
-      const next = await deriveCredentials(email, newPassword, saltHex);
+      const current = await credsFor(email, password);
+      const next = await credsFor(email, newPassword);
       const nextKek = await ownKekPublicKey(next.cryptKey);
       const deks = (await api('/api/auth/owner-deks', { token: ownerToken })).json.data as Json[];
       const rewrapped = await Promise.all(
@@ -321,9 +334,8 @@ run('auth and E2EE against a live backend', () => {
       expect((await api('/api/calendar-events', { token: apiUserToken })).status).toBe(200);
 
       // The new password signs in; the old one does not.
-      const saltHex = (await api('/api/auth/salt', { body: { email } })).json.data.saltHex;
-      const oldCredentials = await deriveCredentials(email, password, saltHex);
-      const next = await deriveCredentials(email, newPassword, saltHex);
+      const oldCredentials = await credsFor(email, password);
+      const next = await credsFor(email, newPassword);
       expect((await api('/api/auth/login', { body: { email, authKey: oldCredentials.authKey } })).status).toBe(401);
       const login = await api('/api/auth/login', { body: { email, authKey: next.authKey } });
       expect(login.status).toBe(200);
@@ -353,14 +365,108 @@ run('auth and E2EE against a live backend', () => {
     }, 60_000);
 
     it('refuses to reuse an earlier password', async () => {
-      const saltHex = (await api('/api/auth/salt', { body: { email } })).json.data.saltHex;
-      const current = await deriveCredentials(email, newPassword, saltHex);
-      const old = await deriveCredentials(email, password, saltHex);
+      const current = await credsFor(email, newPassword);
+      const old = await credsFor(email, password);
       const rotate = await api('/api/auth/rotate-password', {
         token: ownerToken,
         body: { currentAuthKey: current.authKey, newAuthKey: old.authKey, kekPublicKey: await ownKekPublicKey(old.cryptKey), rewrappedDeks: [] },
       });
       expect(rotate.status).toBe(400);
+    });
+  });
+
+  describe('accounts cannot be probed', () => {
+    it('answers the salt request for an unknown email like for a real one', async () => {
+      const unknown = `nobody-${Date.now()}@example.com`;
+      const first = await api('/api/auth/salt', { body: { email: unknown } });
+      const again = await api('/api/auth/salt', { body: { email: unknown.toUpperCase() } });
+      const real = await api('/api/auth/salt', { body: { email } });
+
+      expect(first.status).toBe(200);
+      expect(Object.keys(first.json.data).sort()).toEqual(Object.keys(real.json.data).sort());
+      expect(first.json.data.saltHex).toMatch(/^[0-9a-f]{32}$/);
+      expect(first.json.data.saltHex).toBe(again.json.data.saltHex);
+      expect(first.json.data.kdfVersion).toBe(LATEST_KDF_VERSION);
+      expect(real.json.data).not.toHaveProperty('kekMetadatas');
+    });
+
+    it('fails a login for an unknown email exactly like a wrong password', async () => {
+      const unknown = `nobody-${Date.now()}@example.com`;
+      const forUnknown = await api('/api/auth/login', { body: { email: unknown, authKey: (await credsFor(unknown, 'x y z')).authKey } });
+      const forWrongPassword = await api('/api/auth/login', { body: { email, authKey: (await credsFor(email, 'not it')).authKey } });
+
+      expect(forUnknown.status).toBe(401);
+      expect(forUnknown.json).toEqual(forWrongPassword.json);
+    });
+  });
+
+  describe('password settings (KDF versions)', () => {
+    it('creates new accounts with the latest settings', async () => {
+      expect((await api('/api/auth/salt', { body: { email } })).json.data.kdfVersion).toBe(LATEST_KDF_VERSION);
+    });
+
+    it('moves an account on the old settings to the latest at sign-in, keeping its data', async () => {
+      // An account as clients made them before versions existed.
+      const oldEmail = `e2e-kdf1-${Date.now()}@example.com`;
+      const oldPassword = 'an old account password';
+      const saltHex = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('hex');
+      const v1 = await deriveCredentials(oldEmail, oldPassword, saltHex);
+      const v1Kek = await ownKekPublicKey(v1.cryptKey);
+      const registered = await api('/api/auth/register', {
+        body: { email: oldEmail, authKey: v1.authKey, kekPublicKey: v1Kek, saltHex },
+      });
+      expect(registered.status).toBe(200);
+      const oldOwner = registered.json.data.userId;
+      const event = await api('/api/calendar-events', {
+        token: registered.json.data.token,
+        body: await encryptRecordForRecipients({ title: 'kept' }, { [oldOwner]: v1Kek }, { table: 'calendar_events', id: 'x' }),
+      });
+      expect(event.status).toBe(200);
+      expect((await api('/api/auth/salt', { body: { email: oldEmail } })).json.data.kdfVersion).toBe(1);
+
+      const saved = new Map(store);
+      const device = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+      expect((await device.auth.signIn({ email: oldEmail, password: oldPassword })).error).toBeNull();
+      await expect(device.auth.upgradeKdf(oldPassword)).resolves.toEqual({ upgraded: true, error: null });
+      await expect(device.auth.upgradeKdf(oldPassword)).resolves.toEqual({ upgraded: false, error: null });
+      const upgradedKey = getStoredCryptKey()!;
+      store.clear();
+      saved.forEach((value, key) => store.set(key, value));
+
+      // Same password, new settings: the old keys no longer sign in, the new ones do.
+      expect((await api('/api/auth/salt', { body: { email: oldEmail } })).json.data.kdfVersion).toBe(LATEST_KDF_VERSION);
+      expect((await api('/api/auth/login', { body: { email: oldEmail, authKey: v1.authKey } })).status).toBe(401);
+      const v2 = await credsFor(oldEmail, oldPassword);
+      expect(cryptKeyToHex(v2.cryptKey)).toBe(cryptKeyToHex(upgradedKey));
+      const login = await api('/api/auth/login', { body: { email: oldEmail, authKey: v2.authKey } });
+      expect(login.status).toBe(200);
+
+      const served = (await getEvent(login.json.data.token, event.json.data.id)).json.data;
+      expect(served.wrapped_dek.kek_public_key).toBe(await ownKekPublicKey(v2.cryptKey));
+      await expect(decryptJsonWithWrappedDek(served, served.wrapped_dek, v2.cryptKey)).resolves.toMatchObject({ d: { title: 'kept' } });
+    }, 60_000);
+
+    it('refuses an unknown settings version', async () => {
+      const response = await api('/api/auth/register', {
+        body: {
+          email: `e2e-kdf9-${Date.now()}@example.com`,
+          authKey: 'k'.repeat(64),
+          kekPublicKey: Buffer.from(crypto.getRandomValues(new Uint8Array(1184))).toString('hex'),
+          saltHex: '00'.repeat(16),
+          kdfVersion: 9,
+        },
+      });
+      expect(response.status).toBe(400);
+    });
+  });
+
+  describe('error answers', () => {
+    it('reports a reused encryption key as a conflict, without internal details', async () => {
+      const response = await api('/api/auth/register', {
+        body: { email: `e2e-dup-${Date.now()}@example.com`, authKey: 'k'.repeat(64), kekPublicKey: ownerKek, saltHex: '00'.repeat(16) },
+      });
+      expect(response.status).toBe(409);
+      expect(JSON.stringify(response.json)).not.toMatch(/sql|postgres|constraint|database/i);
     });
   });
 
@@ -372,19 +478,19 @@ run('auth and E2EE against a live backend', () => {
     store.clear();
     saved.forEach((value, key) => store.set(key, value));
 
-    const { saltHex } = (await api('/api/auth/salt', { body: { email: target } })).json.data;
-    const wrong = await deriveCredentials(target, 'a guess', saltHex);
+    const wrong = await credsFor(target, 'a guess');
+    const ip = randomIp();
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 11; attempt += 1) {
-      statuses.push((await api('/api/auth/login', { body: { email: target, authKey: wrong.authKey } })).status);
+      statuses.push((await api('/api/auth/login', { ip, body: { email: target, authKey: wrong.authKey } })).status);
     }
     expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
     expect(statuses[10]).toBe(429);
     // Even the right password waits until the window has passed.
-    const right = await deriveCredentials(target, 'the real one', saltHex);
+    const right = await credsFor(target, 'the real one');
     const blocked = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
       body: JSON.stringify({ email: target, authKey: right.authKey }),
     });
     expect(blocked.status).toBe(429);

@@ -33,6 +33,23 @@ pub struct RegisterCommand {
     pub auth_key: String,
     pub kek_public_key: String,
     pub salt_hex: String,
+    /// The password hashing settings the keys were derived with; clients
+    /// from before versions existed send none, which means 1.
+    pub kdf_version: Option<i32>,
+}
+
+/// The newest password hashing settings (see the migration that added
+/// `kdf_version`): what new accounts and every password change use.
+pub const LATEST_KDF_VERSION: i32 = 2;
+
+fn validate_kdf_version(kdf_version: i32) -> Result<i32> {
+    if (1..=LATEST_KDF_VERSION).contains(&kdf_version) {
+        Ok(kdf_version)
+    } else {
+        Err(AppError::Validation(format!(
+            "kdfVersion must be between 1 and {LATEST_KDF_VERSION}"
+        )))
+    }
 }
 
 pub struct LoginCommand {
@@ -50,6 +67,9 @@ pub struct RotatePasswordCommand {
     pub current_auth_key: String,
     pub kek_public_key: String,
     pub new_auth_key: String,
+    /// The password hashing settings of the new auth key and KEK; none keeps
+    /// the account's current ones.
+    pub new_kdf_version: Option<i32>,
     /// Every wrap the owner has, rewrapped for the new KEK. The rotation is
     /// refused unless it covers all of them, so no record is left wrapped
     /// only for a key that is about to be gone.
@@ -99,8 +119,8 @@ pub struct AuthSession {
 }
 
 pub struct SaltMaterial {
-    pub kek_metadatas: Vec<KekMetadata>,
     pub salt_hex: String,
+    pub kdf_version: i32,
 }
 
 pub struct KekMigrationStatus {
@@ -364,6 +384,20 @@ impl AuthService {
         validate_auth_key(&command.auth_key)?;
         let kek_public_key = normalize_kek_public_key(&command.kek_public_key)?;
         let auth_salt = normalize_auth_salt(&command.salt_hex)?;
+        let kdf_version = validate_kdf_version(command.kdf_version.unwrap_or(1))?;
+
+        // The KEK public key is the primary key of its table; a key already in
+        // use (a client reusing keys) is a conflict, not a server error.
+        if crate::entities::kek_metadata::Entity::find_by_id(kek_public_key.clone())
+            .one(&self.db.connection)
+            .await
+            .map_err(|e| AppError::Database(e.into()))?
+            .is_some()
+        {
+            return Err(AppError::Conflict(
+                "this encryption key is already registered".to_string(),
+            ));
+        }
 
         if repository::find_user_by_email(&self.db.connection, &email)
             .await?
@@ -387,6 +421,7 @@ impl AuthService {
             email,
             hash_auth_key(&command.auth_key),
             auth_salt,
+            kdf_version,
             now,
         )
         .await?;
@@ -413,24 +448,28 @@ impl AuthService {
         .await
     }
 
+    /// The salt and password hashing settings to derive an account's keys.
+    ///
+    /// An email without an account gets an answer of the same shape: a
+    /// salt derived from the email and a server secret (the same every
+    /// time) and the latest settings, so the answer does not tell whether
+    /// the account exists. The login with it then fails like a wrong password.
     pub async fn salt(&self, email: &str) -> Result<SaltMaterial> {
         let email = normalize_email(email)?;
 
-        let user = repository::find_user_by_email(&self.db.connection, &email)
+        let account = repository::find_user_by_email(&self.db.connection, &email)
             .await?
-            .ok_or_else(|| AppError::Auth("invalid email or password".to_string()))?;
-        let auth_salt = user
-            .auth_salt
-            .clone()
-            .ok_or_else(|| AppError::Auth("invalid email or password".to_string()))?;
+            .and_then(|user| user.auth_salt.clone().map(|salt| (salt, user.kdf_version)));
 
-        Ok(SaltMaterial {
-            kek_metadatas: repository::list_kek_metadata_for_user(&self.db.connection, user.id)
-                .await?
-                .into_iter()
-                .map(map_kek_metadata)
-                .collect(),
-            salt_hex: normalize_auth_salt(&auth_salt)?,
+        Ok(match account {
+            Some((auth_salt, kdf_version)) => SaltMaterial {
+                salt_hex: normalize_auth_salt(&auth_salt)?,
+                kdf_version,
+            },
+            None => SaltMaterial {
+                salt_hex: decoy_salt(&self.jwt_secret, &email),
+                kdf_version: LATEST_KDF_VERSION,
+            },
         })
     }
 
@@ -440,7 +479,7 @@ impl AuthService {
 
         let user = repository::find_user_by_email(&self.db.connection, &email)
             .await?
-            .ok_or_else(|| AppError::Auth("invalid email or auth key".to_string()))?;
+            .ok_or_else(|| AppError::Auth(INVALID_LOGIN.to_string()))?;
         assert_auth_key_matches(&command.auth_key, &user.auth_key_hash)?;
 
         let kek_metadatas =
@@ -466,7 +505,7 @@ impl AuthService {
 
         let api_user = repository::find_api_user_by_username(&self.db.connection, &username)
             .await?
-            .ok_or_else(|| AppError::Auth("invalid username or auth key".to_string()))?;
+            .ok_or_else(|| AppError::Auth(INVALID_LOGIN.to_string()))?;
         assert_auth_key_matches(&command.auth_key, &api_user.auth_key_hash)?;
 
         let owner_user = repository::find_user_by_id(&self.db.connection, api_user.user_id)
@@ -555,10 +594,15 @@ impl AuthService {
             &owned_resource_ids,
         )?;
 
+        let kdf_version = match command.new_kdf_version {
+            Some(version) => validate_kdf_version(version)?,
+            None => user.kdf_version,
+        };
         let updated_user = repository::rotate_user_auth_key_hash(
             &transaction,
             user,
             hash_auth_key(&command.new_auth_key),
+            kdf_version,
         )
         .await?;
         repository::insert_kek_metadata(
@@ -1181,7 +1225,7 @@ fn assert_auth_key_matches(auth_key: &str, auth_key_hash: &str) -> Result<()> {
         .unwrap_u8()
         != 1
     {
-        return Err(AppError::Auth("invalid credentials".to_string()));
+        return Err(AppError::Auth(INVALID_LOGIN.to_string()));
     }
 
     Ok(())
@@ -1254,6 +1298,21 @@ fn normalize_auth_salt(auth_salt: &str) -> Result<String> {
     }
 
     Ok(normalized)
+}
+
+/// One message for every failed login, whether the account exists or not.
+const INVALID_LOGIN: &str = "invalid email or password";
+
+/// A stand-in salt for an email without an account: 16 bytes, always the
+/// same for the same email, not predictable without the server secret.
+fn decoy_salt(server_secret: &str, email: &str) -> String {
+    let digest = Sha512::new()
+        .chain_update(b"plandera:decoy-salt:v1\0")
+        .chain_update(server_secret.as_bytes())
+        .chain_update(b"\0")
+        .chain_update(email.as_bytes())
+        .finalize();
+    hex::encode(&digest[..16])
 }
 
 fn hash_auth_key(auth_key: &str) -> String {
@@ -1613,6 +1672,7 @@ mod tests {
             auth_key_hash: "unused".to_string(),
             auth_salt: None,
             session_version: 0,
+            kdf_version: 1,
             created_at: chrono::Utc::now().fixed_offset(),
             updated_at: chrono::Utc::now().fixed_offset(),
         };
@@ -1659,6 +1719,7 @@ mod tests {
             auth_key_hash: "unused".to_string(),
             auth_salt: None,
             session_version: 0,
+            kdf_version: 1,
             created_at: chrono::Utc::now().fixed_offset(),
             updated_at: chrono::Utc::now().fixed_offset(),
         };
@@ -1758,6 +1819,24 @@ mod tests {
             .unwrap();
 
         assert!(service.authenticate_access_token(&token).is_err());
+    }
+
+    #[test]
+    fn decoy_salt_is_stable_per_email_and_secret_and_looks_real() {
+        let a = decoy_salt("secret", "nobody@example.com");
+        assert_eq!(a, decoy_salt("secret", "nobody@example.com"));
+        assert_ne!(a, decoy_salt("secret", "somebody@example.com"));
+        assert_ne!(a, decoy_salt("other secret", "nobody@example.com"));
+        // Same shape as a real salt: passes the same check.
+        assert_eq!(normalize_auth_salt(&a).unwrap(), a);
+    }
+
+    #[test]
+    fn kdf_versions_outside_the_known_range_are_refused() {
+        assert!(validate_kdf_version(1).is_ok());
+        assert!(validate_kdf_version(LATEST_KDF_VERSION).is_ok());
+        assert!(validate_kdf_version(0).is_err());
+        assert!(validate_kdf_version(LATEST_KDF_VERSION + 1).is_err());
     }
 
     #[test]

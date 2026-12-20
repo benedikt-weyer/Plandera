@@ -29,6 +29,8 @@ pub struct RegisterRequest {
     pub auth_key: String,
     pub kek_public_key: String,
     pub salt_hex: String,
+    #[serde(default)]
+    pub kdf_version: Option<i32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -63,6 +65,8 @@ pub struct RotatePasswordRequest {
     pub current_auth_key: String,
     pub kek_public_key: String,
     pub new_auth_key: String,
+    #[serde(default)]
+    pub new_kdf_version: Option<i32>,
     #[serde(default)]
     pub rewrapped_deks: Vec<ResourceWrappedDekEntry>,
     #[serde(default)]
@@ -215,15 +219,15 @@ impl From<AuthSession> for AuthSessionResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaltResponse {
-    pub kek_metadatas: Vec<KekMetadataResponse>,
     pub salt_hex: String,
+    pub kdf_version: i32,
 }
 
 impl From<SaltMaterial> for SaltResponse {
     fn from(value: SaltMaterial) -> Self {
         Self {
-            kek_metadatas: value.kek_metadatas.into_iter().map(Into::into).collect(),
             salt_hex: value.salt_hex,
+            kdf_version: value.kdf_version,
         }
     }
 }
@@ -344,6 +348,7 @@ pub async fn register(
             auth_key: request.auth_key,
             kek_public_key: request.kek_public_key,
             salt_hex: request.salt_hex,
+            kdf_version: request.kdf_version,
         })
         .await?;
 
@@ -454,6 +459,7 @@ pub async fn rotate_password(
                 current_auth_key: request.current_auth_key,
                 kek_public_key: request.kek_public_key,
                 new_auth_key: request.new_auth_key,
+                new_kdf_version: request.new_kdf_version,
                 rewrapped_deks: to_rewrap_commands(request.rewrapped_deks),
                 api_user_pins: request
                     .api_user_pins

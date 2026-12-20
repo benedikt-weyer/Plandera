@@ -66,9 +66,14 @@ Crypto comes from the published e2ee-lib packages `@e2ee-lib/e2ee-auth` and `@e2
 `/mnt/local-storage/git/libraries/e2ee-lib`), wrapped by `apps/frontend/utils/cryptography/encryption.ts`;
 both are listed in `transpilePackages` in `apps/frontend/next.config.ts` because they ship TypeScript source.
 
-- **Credentials**: on login the client fetches the account's salt (`/api/auth/salt`), then
-  `deriveCredentials(email, password, salt)` runs Argon2id (libsodium) to get a `cryptKey`; an `authKey`
-  derived from it is what the server checks, so the password itself is never sent.
+- **Credentials**: on login the client fetches the account's salt and KDF version (`/api/auth/salt`), then
+  `deriveAccountCredentials(email, password, salt, kdfVersion)` (`utils/cryptography/kdf.ts`) runs Argon2id
+  (libsodium) to get a `cryptKey`; an `authKey` derived from it is what the server checks, so the password
+  itself is never sent. Version 1 is the library's INTERACTIVE preset (old accounts), version 2 is 4 passes
+  over 128 MiB (`LATEST_KDF_VERSION`); an account on an older version is moved to the latest at its next
+  password sign-in (`upgradeKdf`, run by `OfflineBackendImpl.signIn`). `/api/auth/salt` answers an unknown
+  email with a stable decoy salt, so it does not reveal which accounts exist. The webpage mirrors
+  `kdf.ts` in `src/lib/kdf.ts`.
 - **KEK**: `deriveKekKeyPair(cryptKey)` deterministically derives an ML-KEM-768 key pair; its public key
   is registered with the server (`kek_metadata` table).
 - **Per-record DEK**: `encryptJsonForRecipients` encrypts each record's JSON with a fresh DEK

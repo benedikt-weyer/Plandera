@@ -70,6 +70,8 @@ export interface BackendInterface {
      * Update the current user's password
      */
     updatePassword(request: UpdatePasswordRequest): Promise<{ error: string | null }>;
+    /** Moves the account to the latest password settings, keeping the password (see RustBackendImpl). */
+    upgradeKdf?(password: string): Promise<{ upgraded: boolean; error: string | null }>;
 
     /**
      * Send a password reset email

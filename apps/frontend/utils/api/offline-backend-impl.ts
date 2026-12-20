@@ -616,7 +616,22 @@ export class OfflineBackendImpl implements BackendInterface {
       this.ownerChecked = null;
       if (response.session) {
         this.markOnline();
-        void this.sync();
+        // An account on older password settings moves to the latest ones now,
+        // while the password is at hand and before the app writes anything.
+        // Changes queued from an earlier visit go first: they are encrypted
+        // for the current key, which the server refuses after the switch.
+        await this.sync();
+        if (this.remote.auth.upgradeKdf && !(await this.store.hasPendingOperations())) {
+          const upgrade = await this.remote.auth.upgradeKdf(request.password).catch((error: unknown) => ({
+            upgraded: false,
+            error: error instanceof Error ? error.message : String(error),
+          }));
+          if (upgrade.error) {
+            // Not fatal: the account keeps working with its current settings,
+            // and the next sign-in tries again.
+            console.warn('[OfflineBackend] Could not move the account to the latest password settings:', upgrade.error);
+          }
+        }
       }
       return response;
     },
@@ -650,6 +665,7 @@ export class OfflineBackendImpl implements BackendInterface {
     resetPasswordForEmail: (request) => this.remote.auth.resetPasswordForEmail(request),
     onAuthStateChange: (callback) => this.remote.auth.onAuthStateChange(callback),
     refreshLinkedPrincipals: async () => this.remote.auth.refreshLinkedPrincipals?.() ?? [],
+    upgradeKdf: async (password) => this.remote.auth.upgradeKdf?.(password) ?? { upgraded: false, error: null },
     getEntitlement: async () => {
       if (!this.remote.auth.getEntitlement) {
         throw new Error('Plans are not supported by this backend');

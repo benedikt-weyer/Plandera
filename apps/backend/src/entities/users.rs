@@ -12,6 +12,8 @@ pub struct Model {
     pub auth_salt: Option<String>,
     /// Bumped on a password change; tokens of an older version are revoked.
     pub session_version: i32,
+    /// The password hashing settings of this account (see the migration that added it).
+    pub kdf_version: i32,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

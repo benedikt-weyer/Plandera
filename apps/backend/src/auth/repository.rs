@@ -36,6 +36,7 @@ pub async fn insert_user<C>(
     email: String,
     auth_key_hash: String,
     auth_salt: String,
+    kdf_version: i32,
     now: chrono::DateTime<chrono::FixedOffset>,
 ) -> Result<users::Model>
 where
@@ -45,6 +46,7 @@ where
     model.email = Set(email);
     model.auth_key_hash = Set(auth_key_hash);
     model.auth_salt = Set(Some(auth_salt));
+    model.kdf_version = Set(kdf_version);
     model.created_at = Set(now);
     model.updated_at = Set(now);
 
@@ -54,12 +56,13 @@ where
         .map_err(|e| AppError::Database(e.into()))
 }
 
-/// Sets a new auth key hash and bumps the session version, which revokes
-/// every token issued before.
+/// Sets a new auth key hash (derived with `kdf_version`) and bumps the
+/// session version, which revokes every token issued before.
 pub async fn rotate_user_auth_key_hash<C>(
     db: &C,
     user: users::Model,
     auth_key_hash: String,
+    kdf_version: i32,
 ) -> Result<users::Model>
 where
     C: ConnectionTrait,
@@ -68,6 +71,7 @@ where
     let mut active: users::ActiveModel = user.into();
     active.auth_key_hash = Set(auth_key_hash);
     active.session_version = Set(next_session_version);
+    active.kdf_version = Set(kdf_version);
 
     active
         .update(db)
