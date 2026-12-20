@@ -43,6 +43,10 @@ auth:
   accountAndBilling: "Konto & Abrechnung"
   handoverSigningIn: "Du wirst angemeldet..."
   handoverFailed: "Anmeldelink fehlgeschlagen"
+  handoverConfirmTitle: "Mit diesem Konto fortfahren?"
+  handoverConfirmHint: "Fahre nur fort, wenn das dein eigenes Konto ist. Hat dir jemand diesen Link geschickt, brich ab: Was du eingibst, könnte der Inhaber dieses Kontos lesen."
+  handoverContinue: "Fortfahren"
+  handoverCancel: "Abbrechen"
   backToSignIn: "Zurück zur Anmeldung"
   signUp: Registrieren
   email: E-Mail

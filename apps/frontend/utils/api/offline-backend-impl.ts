@@ -662,11 +662,11 @@ export class OfflineBackendImpl implements BackendInterface {
       }
       return this.remote.auth.createHandover(encryptedPayload);
     },
-    signInWithHandover: async (code, unsealCryptKey) => {
+    signInWithHandover: async (code, unsealCryptKey, confirmAccount) => {
       if (!this.remote.auth.signInWithHandover) {
         return { session: null, user: null, error: 'Session handover is not supported by this backend' };
       }
-      const response = await this.remote.auth.signInWithHandover(code, unsealCryptKey);
+      const response = await this.remote.auth.signInWithHandover(code, unsealCryptKey, confirmAccount);
       this.ownerChecked = null;
       if (response.session) {
         this.markOnline();

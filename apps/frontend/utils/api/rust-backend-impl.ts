@@ -355,6 +355,11 @@ class RustBackendImpl implements BackendInterface {
       return;
     }
 
+    // The constructor already starts this (restoring a stored session),
+    // before init.ts has handed over the runtime-config promise; one tick
+    // later it is in place, so the socket uses the configured URL and not
+    // the built-in default.
+    await Promise.resolve();
     await this.ensureRuntimeConfigReady();
 
     // Don't connect if we don't have an auth token
@@ -664,6 +669,7 @@ class RustBackendImpl implements BackendInterface {
     signInWithHandover: async (
       code: string,
       unsealCryptKey: (encryptedPayload: string) => Promise<CryptKey>,
+      confirmAccount?: (email: string) => Promise<boolean>,
     ): Promise<AuthResponse> => {
       try {
         await this.ensureRuntimeConfigReady();
@@ -693,6 +699,17 @@ class RustBackendImpl implements BackendInterface {
         const cryptKey = await unsealCryptKey(body.data.encryptedPayload);
 
         const session = this.buildSession(body.data.session);
+        // Anyone can make a sign-in link for their own account and send it
+        // around; whoever opens it would then work in that account, and its
+        // owner could read everything they enter. So unless this browser is
+        // already signed in to the same account, ask first, showing which
+        // account it is. Nothing is stored before that.
+        const signedInEmail = this.readStoredSession()?.user.email?.toLowerCase();
+        if (confirmAccount && signedInEmail !== session.user.email.toLowerCase()) {
+          if (!(await confirmAccount(session.user.email))) {
+            return { session: null, user: null, error: 'cancelled' };
+          }
+        }
         this.storeAuthToken(session.access_token, session.refresh_token);
         storeCryptKey(cryptKey);
         this.storeSession(session);

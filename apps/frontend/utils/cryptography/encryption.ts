@@ -157,6 +157,72 @@ export async function decryptJsonWithWrappedDek<T>(
   return JSON.parse(json) as T;
 }
 
+// --- records bound to where they belong ----------------------------------
+// A record's plaintext names its table and id ({ v: 2, t, r, d }), inside the
+// authenticated ciphertext. A server that moves a record's ciphertext and key
+// to another record (or table) is caught on decryption. Records written
+// before this existed have no envelope and are read as before; they get one
+// the next time they are saved.
+
+export interface RecordBinding {
+  table: string;
+  id: string;
+}
+
+export class RecordBindingError extends Error {
+  constructor(binding: RecordBinding) {
+    super(`The encrypted data served for ${binding.table}/${binding.id} belongs to another record.`);
+    this.name = 'RecordBindingError';
+  }
+}
+
+const RECORD_ENVELOPE_VERSION = 2;
+
+type RecordEnvelope = { v: typeof RECORD_ENVELOPE_VERSION; t: string; r: string; d: unknown };
+
+function isRecordEnvelope(value: unknown): value is RecordEnvelope {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  const envelope = value as Record<string, unknown>;
+  return (
+    keys.length === 4 &&
+    envelope.v === RECORD_ENVELOPE_VERSION &&
+    typeof envelope.t === 'string' &&
+    typeof envelope.r === 'string' &&
+    'd' in envelope
+  );
+}
+
+export async function encryptRecordForRecipients(
+  data: unknown,
+  recipients: Record<string, string>,
+  binding: RecordBinding,
+): Promise<EncryptedRecordPayload> {
+  const envelope: RecordEnvelope = {
+    v: RECORD_ENVELOPE_VERSION,
+    t: binding.table,
+    r: binding.id.toLowerCase(),
+    d: data,
+  };
+  return encryptJsonForRecipients(envelope, recipients);
+}
+
+export async function decryptRecord<T>(
+  record: RecordCiphertext,
+  wrappedDek: WrappedDekPayload,
+  cryptKey: CryptKey,
+  binding: RecordBinding,
+): Promise<T> {
+  const value = await decryptJsonWithWrappedDek<unknown>(record, wrappedDek, cryptKey);
+  if (!isRecordEnvelope(value)) {
+    return value as T;
+  }
+  if (value.t !== binding.table || value.r !== binding.id.toLowerCase()) {
+    throw new RecordBindingError(binding);
+  }
+  return value.d as T;
+}
+
 /** Re-wraps an existing wrapped DEK for a newly-linked recipient (e.g. provisioning an API user). */
 export async function rewrapDekForRecipient(
   record: RecordCiphertext,

@@ -16,7 +16,8 @@ use crate::{
             ResourceWrappedDekCommand, RotatePasswordCommand, SaltMaterial,
         },
     },
-    errors::Result,
+    errors::{AppError, Result},
+    middleware::rate_limit::{self, ClientIp, RateLimiter},
     models::{ApiResponse, EncryptedPayload, WrappedDekPayload},
     state::AppState,
 };
@@ -281,10 +282,61 @@ impl From<ApiUserRecord> for ApiUserRecordResponse {
     }
 }
 
+/// Runs a password check under the failure limits of `account` (see
+/// middleware::rate_limit): refused while too many attempts failed lately;
+/// a failure is counted, a success clears the count for this IP.
+async fn with_failure_limit<T>(
+    limiter: &RateLimiter,
+    ip: &str,
+    account: &str,
+    attempt: impl std::future::Future<Output = Result<T>>,
+) -> Result<T> {
+    let per_ip = format!("fail:{account}:{ip}");
+    let per_account = format!("fail:{account}");
+    limiter.ensure_below(
+        &per_ip,
+        rate_limit::FAILURES_PER_IP,
+        rate_limit::FAILURE_WINDOW,
+    )?;
+    limiter.ensure_below(
+        &per_account,
+        rate_limit::FAILURES_PER_ACCOUNT,
+        rate_limit::FAILURE_WINDOW,
+    )?;
+
+    match attempt.await {
+        Err(AppError::Auth(message)) => {
+            limiter.record(&per_ip, rate_limit::FAILURE_WINDOW);
+            limiter.record(&per_account, rate_limit::FAILURE_WINDOW);
+            Err(AppError::Auth(message))
+        }
+        Ok(value) => {
+            limiter.reset(&per_ip);
+            Ok(value)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn limit_sign_in_requests(app_state: &AppState, ip: &ClientIp) -> Result<()> {
+    app_state.rate_limiter.hit(
+        &format!("sign-in:{}", ip.0),
+        rate_limit::IP_REQUESTS,
+        rate_limit::IP_WINDOW,
+    )
+}
+
 pub async fn register(
     State(app_state): State<AppState>,
+    ip: ClientIp,
     Json(request): Json<RegisterRequest>,
 ) -> Result<Json<ApiResponse<AuthSessionResponse>>> {
+    limit_sign_in_requests(&app_state, &ip)?;
+    app_state.rate_limiter.hit(
+        &format!("register:{}", ip.0),
+        rate_limit::REGISTRATIONS_PER_IP,
+        rate_limit::REGISTRATION_WINDOW,
+    )?;
     let session = app_state
         .auth_service
         .register(RegisterCommand {
@@ -303,23 +355,31 @@ pub async fn register(
 
 pub async fn salt(
     State(app_state): State<AppState>,
+    ip: ClientIp,
     Json(request): Json<SaltRequest>,
 ) -> Result<Json<ApiResponse<SaltResponse>>> {
+    limit_sign_in_requests(&app_state, &ip)?;
     let salt_material = app_state.auth_service.salt(&request.email).await?;
     Ok(Json(ApiResponse::new(salt_material.into())))
 }
 
 pub async fn login(
     State(app_state): State<AppState>,
+    ip: ClientIp,
     Json(request): Json<LoginRequest>,
 ) -> Result<Json<ApiResponse<AuthSessionResponse>>> {
-    let session = app_state
-        .auth_service
-        .login(LoginCommand {
+    limit_sign_in_requests(&app_state, &ip)?;
+    let account = format!("user:{}", request.email.trim().to_ascii_lowercase());
+    let session = with_failure_limit(
+        &app_state.rate_limiter,
+        &ip.0,
+        &account,
+        app_state.auth_service.login(LoginCommand {
             email: request.email,
             auth_key: request.auth_key,
-        })
-        .await?;
+        }),
+    )
+    .await?;
 
     Ok(Json(ApiResponse::with_message(
         session.into(),
@@ -329,15 +389,21 @@ pub async fn login(
 
 pub async fn login_api_user(
     State(app_state): State<AppState>,
+    ip: ClientIp,
     Json(request): Json<ApiUserLoginRequest>,
 ) -> Result<Json<ApiResponse<AuthSessionResponse>>> {
-    let session = app_state
-        .auth_service
-        .login_api_user(ApiUserLoginCommand {
+    limit_sign_in_requests(&app_state, &ip)?;
+    let account = format!("api-user:{}", request.username.trim().to_ascii_lowercase());
+    let session = with_failure_limit(
+        &app_state.rate_limiter,
+        &ip.0,
+        &account,
+        app_state.auth_service.login_api_user(ApiUserLoginCommand {
             username: request.username,
             auth_key: request.auth_key,
-        })
-        .await?;
+        }),
+    )
+    .await?;
 
     Ok(Json(ApiResponse::with_message(
         session.into(),
@@ -372,12 +438,17 @@ fn to_rewrap_commands(entries: Vec<ResourceWrappedDekEntry>) -> Vec<ResourceWrap
 pub async fn rotate_password(
     State(app_state): State<AppState>,
     authenticated_user: AuthenticatedUser,
+    ip: ClientIp,
     headers: HeaderMap,
     Json(request): Json<RotatePasswordRequest>,
 ) -> Result<Json<ApiResponse<AuthSessionResponse>>> {
-    let session = app_state
-        .auth_service
-        .rotate_password(
+    // A stolen access token must not be enough to guess the current password.
+    let account = format!("rotate:{}", authenticated_user.owner_user_id);
+    let session = with_failure_limit(
+        &app_state.rate_limiter,
+        &ip.0,
+        &account,
+        app_state.auth_service.rotate_password(
             &authenticated_user,
             RotatePasswordCommand {
                 current_auth_key: request.current_auth_key,
@@ -393,8 +464,9 @@ pub async fn rotate_password(
                     })
                     .collect(),
             },
-        )
-        .await?;
+        ),
+    )
+    .await?;
     app_state
         .ws_state
         .disconnect(

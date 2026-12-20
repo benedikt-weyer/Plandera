@@ -64,6 +64,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db: db.clone(),
         auth_service: auth_service.clone(),
         ws_state: ws_state.clone(),
+        rate_limiter: crate::middleware::rate_limit::RateLimiter::new(),
     };
 
     // Public routes (no authentication required)
@@ -231,7 +232,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr = format!("0.0.0.0:{}", port);
     tracing::info!("Listening on {}", addr);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    axum::serve(listener, app.into_make_service()).await?;
+    // With the peer address, for the rate limits (middleware::rate_limit).
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }

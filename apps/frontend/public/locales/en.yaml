@@ -43,6 +43,10 @@ auth:
   accountAndBilling: "Account & Billing"
   handoverSigningIn: "Signing you in..."
   handoverFailed: "Sign-in link failed"
+  handoverConfirmTitle: "Continue as this account?"
+  handoverConfirmHint: "Only continue if this is your own account. If someone sent you this link, cancel: whatever you enter would be readable by that account's owner."
+  handoverContinue: "Continue"
+  handoverCancel: "Cancel"
   backToSignIn: "Back to Sign In"
   signUp: Sign Up
   email: Email

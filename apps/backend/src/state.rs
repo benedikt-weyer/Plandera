@@ -1,4 +1,6 @@
-use crate::{auth::AuthService, db::Database, websocket::WebSocketState};
+use crate::{
+    auth::AuthService, db::Database, middleware::rate_limit::RateLimiter, websocket::WebSocketState,
+};
 use axum::extract::FromRef;
 
 // Define the shared application state
@@ -7,6 +9,7 @@ pub struct AppState {
     pub db: Database,
     pub auth_service: AuthService,
     pub ws_state: WebSocketState,
+    pub rate_limiter: RateLimiter,
 }
 
 // Implement FromRef so that individual services can be extracted from AppState

@@ -1,4 +1,5 @@
 import { Geist } from "next/font/google";
+import { headers } from "next/headers";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { SchedulerNavProvider } from "@/contexts/scheduler-nav-context";
@@ -11,11 +12,14 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The CSP nonce from proxy.ts; reading it renders every page per request,
+  // which Next.js needs to put the nonce on its scripts.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" className={geistSans.className} suppressHydrationWarning>
       <head>
@@ -30,6 +34,7 @@ export default function RootLayout({
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
+          nonce={nonce}
         >
           <LanguageProvider>
             <SettingsInitializer>

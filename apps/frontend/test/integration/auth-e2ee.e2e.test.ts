@@ -25,11 +25,14 @@ import {
   computeApiUserPin,
   createApiToken,
   decryptJsonWithWrappedDek,
+  decryptRecord,
   deriveApiTokenCredentials,
   deriveCredentials,
   encryptJsonForRecipient,
   encryptJsonForRecipients,
+  encryptRecordForRecipients,
   getStoredCryptKey,
+  RecordBindingError,
   ownKekPublicKey,
   rewrapWrappedDek,
   verifyApiUserPin,
@@ -231,6 +234,24 @@ run('auth and E2EE against a live backend', () => {
     });
   });
 
+  it('detects a record whose ciphertext the server moved to another record', async () => {
+    const binding = (id: string) => ({ table: 'calendar_events', id });
+    const first = await api('/api/calendar-events', {
+      token: ownerToken,
+      body: { id: crypto.randomUUID(), ...(await encryptRecordForRecipients({ title: 'first' }, { [ownerId]: ownerKek }, binding('placeholder'))) },
+    });
+    // Written for its own id, as the client does; then served under another one.
+    const id = crypto.randomUUID();
+    const bound = await encryptRecordForRecipients({ title: 'bound' }, { [ownerId]: ownerKek }, binding(id));
+    expect((await api('/api/calendar-events', { token: ownerToken, body: { id, ...bound } })).status).toBe(200);
+    const served = (await getEvent(ownerToken, id)).json.data;
+
+    await expect(decryptRecord(served, served.wrapped_dek, cryptKey, binding(id))).resolves.toEqual({ title: 'bound' });
+    await expect(decryptRecord(served, served.wrapped_dek, cryptKey, binding(first.json.data.id))).rejects.toBeInstanceOf(
+      RecordBindingError,
+    );
+  });
+
   describe('wraps the server accepts', () => {
     it('drops a wrap for a principal outside the account', async () => {
       const stranger = crypto.randomUUID();
@@ -342,6 +363,33 @@ run('auth and E2EE against a live backend', () => {
       expect(rotate.status).toBe(400);
     });
   });
+
+  it('slows down password guessing', async () => {
+    const target = `e2e-guess-${Date.now()}@example.com`;
+    const other = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+    const saved = new Map(store);
+    expect((await other.auth.signUp({ email: target, password: 'the real one' } as never)).error).toBeNull();
+    store.clear();
+    saved.forEach((value, key) => store.set(key, value));
+
+    const { saltHex } = (await api('/api/auth/salt', { body: { email: target } })).json.data;
+    const wrong = await deriveCredentials(target, 'a guess', saltHex);
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      statuses.push((await api('/api/auth/login', { body: { email: target, authKey: wrong.authKey } })).status);
+    }
+    expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
+    expect(statuses[10]).toBe(429);
+    // Even the right password waits until the window has passed.
+    const right = await deriveCredentials(target, 'the real one', saltHex);
+    const blocked = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: target, authKey: right.authKey }),
+    });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+  }, 60_000);
 
   it('ends an api user\'s session as soon as it is deleted', async () => {
     const socket = await openSocket(apiUserToken);

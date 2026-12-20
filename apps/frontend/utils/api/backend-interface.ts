@@ -111,6 +111,8 @@ export interface BackendInterface {
     signInWithHandover?(
       code: string,
       unsealCryptKey: (encryptedPayload: string) => Promise<import('../cryptography/encryption').CryptKey>,
+      /** Asked before the session is stored, unless this browser is already signed in to that account. */
+      confirmAccount?: (email: string) => Promise<boolean>,
     ): Promise<AuthResponse>;
   };
 

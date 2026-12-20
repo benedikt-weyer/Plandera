@@ -51,9 +51,11 @@ import {
   EncryptedRecordPayload,
   RecordCiphertext,
   WrappedDekPayload,
-  decryptJsonWithWrappedDek,
-  encryptJsonForRecipients,
+  decryptRecord,
+  encryptRecordForRecipients,
+  type RecordBinding,
 } from '../cryptography/encryption';
+import { generateRecordId } from './offline-backend-impl';
 import { resolveVerifiedRecipients, type CurrentPrincipal, type RecipientPrincipal } from '../cryptography/recipients';
 
 type RecordLike = RecordCiphertext & { wrapped_dek?: WrappedDekPayload };
@@ -65,7 +67,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     private backend: BackendInterface,
     private cryptKey: CryptKey,
     /** The signed-in principal and the account's principals as the server reported them. */
-    private principals: { current: CurrentPrincipal; linked: RecipientPrincipal[] } | null,
+    private principals: { current: CurrentPrincipal; linked: RecipientPrincipal[]; ownerUserId?: string } | null,
   ) {}
 
   // --- generic per-record encrypt/decrypt ---------------------------------
@@ -85,15 +87,27 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     return this.verifiedRecipients;
   }
 
-  private async encryptItemData(data: unknown): Promise<EncryptedRecordPayload> {
-    return encryptJsonForRecipients(data, await this.recipients());
+  /** Encrypts a record's data, bound to its table and id (see encryptRecordForRecipients). */
+  private async encryptItemData(data: unknown, binding: RecordBinding): Promise<EncryptedRecordPayload> {
+    return encryptRecordForRecipients(data, await this.recipients(), binding);
   }
 
-  private async decryptItemData<T>(encrypted: RecordLike): Promise<T> {
+  private async decryptItemData<T>(encrypted: RecordLike & { id?: string }, table: string, id = encrypted.id): Promise<T> {
     if (!encrypted.wrapped_dek) {
       throw new Error('No wrapped DEK available for this principal — access was not granted to this record.');
     }
-    return decryptJsonWithWrappedDek<T>(encrypted, encrypted.wrapped_dek, this.cryptKey);
+    if (!id) {
+      throw new Error(`Missing id for a ${table} record.`);
+    }
+    return decryptRecord<T>(encrypted, encrypted.wrapped_dek, this.cryptKey, { table, id });
+  }
+
+  /** The account owner's id: the user-settings record's id. */
+  private ownerUserId(): string {
+    if (!this.principals?.ownerUserId) {
+      throw new Error('No session: sign in again.');
+    }
+    return this.principals.ownerUserId;
   }
 
   private async decryptCanDoItem(encrypted: CanDoItemEncrypted): Promise<CanDoItemDecrypted> {
@@ -113,7 +127,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       allowed_weekdays?: number[];
       allowed_time_start?: string;
       allowed_time_end?: string;
-    }>(encrypted);
+    }>(encrypted, 'can_do_list');
 
     return {
       id: encrypted.id,
@@ -131,7 +145,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       name: string;
       description?: string;
       color?: string;
-    }>(encrypted);
+    }>(encrypted, 'projects');
 
     return {
       id: encrypted.id,
@@ -153,7 +167,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       type?: 'regular' | 'ics';
       ics_url?: string;
       last_sync?: string;
-    }>(encrypted);
+    }>(encrypted, 'calendars');
 
     return {
       id: encrypted.id,
@@ -180,7 +194,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       is_task_reservation_space?: boolean;
       parent_group_event_id?: string;
       task_id?: string;
-    }>(encrypted);
+    }>(encrypted, 'calendar_events');
 
     return {
       id: encrypted.id,
@@ -195,7 +209,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     const decryptedData = await this.decryptItemData<{
       target: 'start' | 'end';
       task_id?: string;
-    }>(encrypted);
+    }>(encrypted, 'countdowns');
 
     return {
       id: encrypted.id,
@@ -232,6 +246,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     },
 
     create: async (request: CreateCanDoItemDecryptedRequest): Promise<ApiResponse<CanDoItemDecrypted>> => {
+      const id = (request as { id?: string }).id ?? generateRecordId();
       const encrypted = await this.encryptItemData({
         content: request.content,
         description: request.description,
@@ -248,9 +263,10 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         allowed_weekdays: request.allowed_weekdays,
         allowed_time_start: request.allowed_time_start,
         allowed_time_end: request.allowed_time_end,
-      });
+      }, { table: 'can_do_list', id });
 
       const encryptedRequest: CreateCanDoItemRequest = {
+        id,
         project_id: request.project_id,
         display_order: request.display_order ?? 0,
         ...encrypted,
@@ -298,7 +314,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           allowed_weekdays: 'allowed_weekdays' in request ? request.allowed_weekdays : currentData.allowed_weekdays,
           allowed_time_start: 'allowed_time_start' in request ? request.allowed_time_start : currentData.allowed_time_start,
           allowed_time_end: 'allowed_time_end' in request ? request.allowed_time_end : currentData.allowed_time_end,
-        });
+        }, { table: 'can_do_list', id: request.id });
       }
 
       const encryptedRequest: UpdateCanDoItemRequest = {
@@ -351,13 +367,15 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     },
 
     create: async (request: CreateProjectDecryptedRequest): Promise<ApiResponse<ProjectDecrypted>> => {
+      const id = (request as { id?: string }).id ?? generateRecordId();
       const encrypted = await this.encryptItemData({
         name: request.name,
         description: request.description,
         color: request.color,
-      });
+      }, { table: 'projects', id });
 
       const encryptedRequest: CreateProjectRequest = {
+        id,
         parent_id: request.parent_id,
         display_order: request.order ?? 0,
         is_collapsed: request.collapsed ?? false,
@@ -379,7 +397,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           name: request.name,
           description: request.description,
           color: request.color,
-        });
+        }, { table: 'projects', id: request.id });
       }
 
       const encryptedRequest: UpdateProjectRequest = {
@@ -433,15 +451,17 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     },
 
     create: async (request: CreateCalendarDecryptedRequest): Promise<ApiResponse<CalendarDecrypted>> => {
+      const id = (request as { id?: string }).id ?? generateRecordId();
       const encrypted = await this.encryptItemData({
         name: request.name,
         color: request.color,
         is_visible: request.is_visible ?? true,
         type: request.type ?? 'regular',
         ics_url: request.ics_url,
-      });
+      }, { table: 'calendars', id });
 
       const encryptedRequest: CreateCalendarRequest = {
+        id,
         is_default: request.is_default,
         ...encrypted,
       };
@@ -464,7 +484,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           is_visible: request.is_visible,
           type: request.type,
           ics_url: request.ics_url,
-        });
+        }, { table: 'calendars', id: request.id });
       }
 
       const encryptedRequest: UpdateCalendarRequest = {
@@ -528,6 +548,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     },
 
     create: async (request: CreateCalendarEventDecryptedRequest): Promise<ApiResponse<CalendarEventDecrypted>> => {
+      const id = (request as { id?: string }).id ?? generateRecordId();
       const encrypted = await this.encryptItemData({
         title: request.title,
         description: request.description,
@@ -541,9 +562,9 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         is_task_reservation_space: request.is_task_reservation_space,
         parent_group_event_id: request.parent_group_event_id,
         task_id: request.task_id,
-      });
+      }, { table: 'calendar_events', id });
 
-      const encryptedRequest: CreateCalendarEventRequest = { ...encrypted };
+      const encryptedRequest: CreateCalendarEventRequest = { id, ...encrypted };
 
       const response = await this.backend.calendarEvents.create(encryptedRequest);
       return {
@@ -587,7 +608,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
             : currentData.is_task_reservation_space,
           parent_group_event_id: 'parent_group_event_id' in request ? request.parent_group_event_id : currentData.parent_group_event_id,
           task_id: 'task_id' in request ? request.task_id : currentData.task_id,
-        });
+        }, { table: 'calendar_events', id: request.id });
       }
 
       const encryptedRequest: UpdateCalendarEventRequest = {
@@ -637,12 +658,14 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     },
 
     create: async (request: CreateCountdownDecryptedRequest): Promise<ApiResponse<CountdownDecrypted>> => {
+      const id = (request as { id?: string }).id ?? generateRecordId();
       const encrypted = await this.encryptItemData({
         target: request.target,
         task_id: request.task_id,
-      });
+      }, { table: 'countdowns', id });
 
       const encryptedRequest: CreateCountdownRequest = {
+        id,
         event_id: request.event_id,
         ...encrypted,
       };
@@ -667,7 +690,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         encrypted = await this.encryptItemData({
           target: request.target ?? currentData.target,
           task_id: 'task_id' in request ? request.task_id : currentData.task_id,
-        });
+        }, { table: 'countdowns', id: request.id });
       }
 
       const encryptedRequest: UpdateCountdownRequest = {
@@ -713,7 +736,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       }
 
       try {
-        const decrypted = await this.decryptItemData<UserSettingsDecrypted>(response.data);
+        const decrypted = await this.decryptItemData<UserSettingsDecrypted>(response.data, 'user_settings', this.ownerUserId());
         return { ...response, data: decrypted };
       } catch (error) {
         console.error('Failed to decrypt user settings:', error);
@@ -722,14 +745,14 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     },
 
     update: async (settings: UserSettingsDecrypted): Promise<ApiResponse<UserSettingsDecrypted>> => {
-      const encrypted = await this.encryptItemData(settings);
+      const encrypted = await this.encryptItemData(settings, { table: 'user_settings', id: this.ownerUserId() });
 
       const response = await this.backend.userSettings.update(encrypted);
       if (!response.data) {
         return response as ApiResponse<UserSettingsDecrypted>;
       }
 
-      const decrypted = await this.decryptItemData<UserSettingsDecrypted>(response.data);
+      const decrypted = await this.decryptItemData<UserSettingsDecrypted>(response.data, 'user_settings', this.ownerUserId());
       return { ...response, data: decrypted };
     },
   };

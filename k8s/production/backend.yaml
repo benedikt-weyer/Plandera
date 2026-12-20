@@ -73,6 +73,10 @@ spec:
             secretKeyRef:
               name: plandera-secrets
               key: JWT_SECRET
+        # Traefik appends the client's address to X-Forwarded-For; the sign-in
+        # rate limits use it (middleware/rate_limit.rs).
+        - name: TRUSTED_PROXY_HOPS
+          value: "1"
         - name: RUST_LOG
           valueFrom:
             configMapKeyRef:

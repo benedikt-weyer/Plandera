@@ -2,7 +2,7 @@
 
 import { getBackend } from '@/utils/api/backend-interface';
 import { getDecryptedBackend } from '@/utils/api/decrypted-backend';
-import { decryptJsonWithWrappedDek, getStoredCryptKey } from '@/utils/cryptography/encryption';
+import { decryptRecord, getStoredCryptKey } from '@/utils/cryptography/encryption';
 import {
   CanDoItemDecrypted,
   CanDoItemEncrypted,
@@ -104,10 +104,12 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
     throw new Error('Encryption key not available. User must be logged in.');
   }
 
-  const decryptItem = async (item: any): Promise<any | null> => {
+  // Records are bound to their table and id (see decryptRecord); the
+  // settings record's id is the owner's user id.
+  const decryptItem = async (item: any, table: string, id: string = item.id): Promise<any | null> => {
     if (!item.wrapped_dek) return null;
     try {
-      return await decryptJsonWithWrappedDek(item, item.wrapped_dek, cryptKey);
+      return await decryptRecord(item, item.wrapped_dek, cryptKey, { table, id });
     } catch (error) {
       console.error('Failed to decrypt item:', error);
       return null;
@@ -116,7 +118,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
 
   const tasks: DecryptedTask[] = (await Promise.all((rawData.data.can_do_list || [])
     .map(async (task: any) => {
-      const decrypted = await decryptItem(task);
+      const decrypted = await decryptItem(task, 'can_do_list');
       if (!decrypted) return null;
       return {
         id: task.id,
@@ -146,7 +148,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
 
   const projects: DecryptedProject[] = (await Promise.all((rawData.data.projects || [])
     .map(async (project: any) => {
-      const decrypted = await decryptItem(project);
+      const decrypted = await decryptItem(project, 'projects');
       if (!decrypted) return null;
       return {
         id: project.id,
@@ -165,7 +167,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
 
   const calendars: DecryptedCalendar[] = (await Promise.all((rawData.data.calendars || [])
     .map(async (calendar: any) => {
-      const decrypted = await decryptItem(calendar);
+      const decrypted = await decryptItem(calendar, 'calendars');
       if (!decrypted) return null;
       return {
         id: calendar.id,
@@ -185,7 +187,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
 
   const calendarEvents: DecryptedCalendarEvent[] = (await Promise.all((rawData.data.calendar_events || [])
     .map(async (event: any) => {
-      const decrypted = await decryptItem(event);
+      const decrypted = await decryptItem(event, 'calendar_events');
       if (!decrypted) return null;
 
       let recurrencePattern = undefined;
@@ -230,7 +232,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
 
   const countdowns: DecryptedCountdown[] = (await Promise.all((rawData.data.countdowns || [])
     .map(async (countdown: any) => {
-      const decrypted = await decryptItem(countdown);
+      const decrypted = await decryptItem(countdown, 'countdowns');
       if (!decrypted) return null;
       return {
         id: countdown.id,
@@ -245,7 +247,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
     .filter((countdown): countdown is NonNullable<typeof countdown> => countdown !== null);
 
   const userSettings: UserSettingsDecrypted | undefined = rawData.data.user_settings?.ciphertext_hex
-    ? (await decryptItem(rawData.data.user_settings)) || undefined
+    ? (await decryptItem(rawData.data.user_settings, 'user_settings', rawData.userId)) || undefined
     : undefined;
 
   return {

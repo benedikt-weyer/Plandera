@@ -38,10 +38,27 @@ pub enum AppError {
     /// The account is read-only until it has a plan (see middleware::plan).
     #[error("Plan required: {0}")]
     PlanRequired(String),
+
+    /// Too many attempts; the value is the number of seconds until the next.
+    #[error("Too many attempts, retry in {0} s")]
+    TooManyRequests(u64),
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        if let AppError::TooManyRequests(retry_after) = self {
+            let body = Json(json!({
+                "error": "Too many attempts",
+                "details": self.to_string(),
+            }));
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(axum::http::header::RETRY_AFTER, retry_after.to_string())],
+                body,
+            )
+                .into_response();
+        }
+
         let (status, error_message) = match self {
             AppError::Database(ref err) => {
                 tracing::error!("Database error: {:?}", err);
@@ -61,6 +78,7 @@ impl IntoResponse for AppError {
                 )
             }
             AppError::PlanRequired(_) => (StatusCode::PAYMENT_REQUIRED, "Plan required"),
+            AppError::TooManyRequests(_) => unreachable!("answered above"),
             AppError::Internal(ref err) => {
                 tracing::error!("Internal error: {:?}", err);
                 (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")

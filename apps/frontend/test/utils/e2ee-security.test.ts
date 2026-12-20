@@ -20,6 +20,9 @@ import {
   rewrapDekForRecipient,
   createApiToken,
   createPasswordSalt,
+  decryptRecord,
+  encryptRecordForRecipients,
+  RecordBindingError,
   type CryptKey,
   type EncryptedRecordPayload,
   type WrappedDekPayload,
@@ -184,5 +187,42 @@ describe('E2EE security properties', () => {
     it('refuses to encrypt for a public key that is not ML-KEM-768 sized', async () => {
       await expect(encryptJsonForRecipient({ a: 1 }, 'x', 'aa'.repeat(32))).rejects.toThrow();
     });
+  });
+});
+
+describe('records bound to their table and id', () => {
+  let me: Awaited<ReturnType<typeof account>>;
+
+  beforeAll(async () => {
+    me = await account('binding@example.com', 'binding password');
+  });
+
+  const recipients = () => ({ 'owner-id': me.kek.kekPublicKey });
+
+  it('round-trips the data for the record it was written for', async () => {
+    const record = await encryptRecordForRecipients({ title: 'mine' }, recipients(), { table: 'calendar_events', id: 'AAA-1' });
+
+    await expect(
+      decryptRecord(record, record.wrapped_deks[0], me.cryptKey, { table: 'calendar_events', id: 'aaa-1' }),
+    ).resolves.toEqual({ title: 'mine' });
+  });
+
+  it('refuses a record served under another id or table', async () => {
+    const record = await encryptRecordForRecipients({ title: 'moved' }, recipients(), { table: 'calendar_events', id: 'a' });
+
+    await expect(
+      decryptRecord(record, record.wrapped_deks[0], me.cryptKey, { table: 'calendar_events', id: 'b' }),
+    ).rejects.toBeInstanceOf(RecordBindingError);
+    await expect(
+      decryptRecord(record, record.wrapped_deks[0], me.cryptKey, { table: 'can_do_list', id: 'a' }),
+    ).rejects.toBeInstanceOf(RecordBindingError);
+  });
+
+  it('still reads records written before the binding existed', async () => {
+    const legacy = await encryptJsonForRecipient({ title: 'old' }, 'owner-id', me.kek.kekPublicKey);
+
+    await expect(
+      decryptRecord(legacy, legacy.wrapped_deks[0], me.cryptKey, { table: 'calendar_events', id: 'x' }),
+    ).resolves.toEqual({ title: 'old' });
   });
 });

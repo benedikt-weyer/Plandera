@@ -52,7 +52,11 @@ function readStoredSessionRaw(): string | null {
   }
 }
 
-function readPrincipalsFromStoredSession(): { current: CurrentPrincipal; linked: RecipientPrincipal[] } | null {
+function readPrincipalsFromStoredSession(): {
+  current: CurrentPrincipal;
+  linked: RecipientPrincipal[];
+  ownerUserId?: string;
+} | null {
   try {
     const raw = readStoredSessionRaw();
     if (!raw) {
@@ -63,6 +67,7 @@ function readPrincipalsFromStoredSession(): { current: CurrentPrincipal; linked:
       return null;
     }
     return {
+      ownerUserId: session.user?.id,
       current: { id: session.currentPrincipal.id, kind: session.currentPrincipal.kind },
       linked: (session.linkedPrincipals ?? []).map((linked: RecipientPrincipal) => ({
         id: linked.id,

@@ -43,6 +43,10 @@ auth:
   accountAndBilling: "Cuenta y facturación"
   handoverSigningIn: "Iniciando sesión..."
   handoverFailed: "El enlace de inicio de sesión falló"
+  handoverConfirmTitle: "¿Continuar con esta cuenta?"
+  handoverConfirmHint: "Continúa solo si es tu propia cuenta. Si alguien te envió este enlace, cancela: lo que escribas podría leerlo el dueño de esa cuenta."
+  handoverContinue: "Continuar"
+  handoverCancel: "Cancelar"
   backToSignIn: "Volver a Iniciar Sesión"
   signUp: Registrarse
   email: Correo Electrónico
