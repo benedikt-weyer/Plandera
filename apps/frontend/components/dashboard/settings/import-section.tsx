@@ -167,7 +167,7 @@ export function ImportSection({}: ImportSectionProps) {
 
     // Check for potential conflicts and data issues
     if (tasks && tasks.length > 0) {
-      warnings.push(`Processing ${tasks.length} tasks - duplicates will be automatically skipped`);
+      warnings.push(`${tasks.length} tasks will be added as new, even if you already have them`);
       
       if (isDecrypted) {
         // Check if decrypted tasks have required fields
@@ -194,7 +194,7 @@ export function ImportSection({}: ImportSectionProps) {
     }
     
     if (projects && projects.length > 0) {
-      warnings.push(`Processing ${projects.length} projects - duplicates will be automatically skipped`);
+      warnings.push(`${projects.length} projects will be added as new, even if you already have them`);
       
       if (isDecrypted) {
         // Check if decrypted projects have required fields
@@ -218,7 +218,7 @@ export function ImportSection({}: ImportSectionProps) {
     }
 
     if (calendars && calendars.length > 0) {
-      warnings.push(`Processing ${calendars.length} calendars - duplicates will be automatically skipped`);
+      warnings.push(`${calendars.length} calendars will be added as new, even if you already have them`);
       
       if (isDecrypted) {
         // Check if decrypted calendars have required fields
@@ -236,7 +236,7 @@ export function ImportSection({}: ImportSectionProps) {
     }
 
     if (calendarEvents && calendarEvents.length > 0) {
-      warnings.push(`Processing ${calendarEvents.length} calendar events - duplicates will be automatically skipped`);
+      warnings.push(`${calendarEvents.length} calendar events will be added as new, even if you already have them`);
       
       if (isDecrypted) {
         // Check if decrypted events have required fields
@@ -468,9 +468,7 @@ export function ImportSection({}: ImportSectionProps) {
                   isDecrypted = parsed.original_format === 'decrypted';
                 } else {
                   // For non-password protected data, check if it's decrypted format
-                  isDecrypted = parsed.data && parsed.data.tasks && 
-                    Array.isArray(parsed.data.tasks) && parsed.data.tasks.length > 0 && 
-                    typeof parsed.data.tasks[0].content === 'string';
+                  isDecrypted = isDecryptedExport(parsed);
                 }
                 
                 setIsPasswordProtected(isPasswordProtected);

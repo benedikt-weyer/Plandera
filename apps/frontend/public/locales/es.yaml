@@ -326,7 +326,7 @@ settings:
   pleaseEnterDecryptionPassword: Por favor, ingrese la contraseña para datos cifrados
   pleaseDryRunFirst: Por favor, ejecute una prueba primero para validar los datos
   failedToAnalyze: Error al analizar datos de importación
-  importCompleted: "¡Importación de datos completada!\n\n{summary}\n\nNota: Los elementos duplicados se omitieron automáticamente. Por favor, actualice la página para ver sus datos importados."
+  importCompleted: "¡Importación de datos completada!\n\n{summary}\n\nPor favor, actualice la página para ver sus datos importados."
   importFailed: "Error en la importación: {error}"
   processedForImport: "Procesado para importación (formato {format}): {summary}"
 
@@ -363,3 +363,57 @@ plan:
   readOnly: "Tu periodo de prueba ha terminado. Plandera es de solo lectura: puedes ver, exportar y eliminar tus datos. Elige un plan para volver a crear y editar."
   trialDaysLeft: "Prueba: quedan {days} días"
   choosePlan: "Elegir un plan"
+
+calendarImport:
+  title: "Importar desde otros calendarios"
+  description: "Trae tus calendarios y tareas de Google, Apple, Outlook, Proton, Tuta, Nextcloud y otras aplicaciones que exportan archivos .ics. Los archivos se leen y cifran en este dispositivo; el servidor nunca ve su contenido."
+  howToExport: "¿Cómo exporto mi calendario allí?"
+  chooseFiles: "Elegir archivos (.ics o .zip)"
+  reading: "Leyendo..."
+  unreadableFiles: "No se encontró ningún calendario en: {files}"
+  found: "Para añadir: eventos {events}, tareas {tasks}."
+  known: "Ya en Plandera: {count}."
+  target: "Dónde poner {name}"
+  newCalendar: "Como calendario nuevo"
+  intoCalendar: "En {name}"
+  skip: "Omitir"
+  includeCompleted: "Importar también las tareas completadas"
+  importing: "Importando {done} de {total}..."
+  nothingNew: "Nada nuevo que importar"
+  import: "Importar {count} entradas"
+  untitled: "Sin título"
+  andMore: "y {count} más"
+  done: "Listo. Eventos importados: {events}, tareas: {tasks}."
+  stopped: "Se detuvo tras {done} de {total} entradas: {error} Importa el mismo archivo otra vez para añadir el resto; nada se añade dos veces."
+  undo: "Deshacer la importación del {date}"
+  undoing: "Deshaciendo..."
+  undoTitle: "¿Deshacer esta importación?"
+  undoDescription: "Se eliminará todo lo que añadió (eventos: {events}, tareas: {tasks}), incluidos los cambios que hayas hecho desde entonces."
+  undoConfirm: "Deshacer importación"
+  undone: "La importación se ha deshecho."
+  undoIncomplete: "No se pudieron eliminar {count} entradas. Inténtalo de nuevo."
+  issues:
+    unreadable: "Omitido, porque la entrada no tiene una fecha o un título legible:"
+    repeatUnsupported: "Se repite de una forma que Plandera no admite, así que solo se añade la primera fecha:"
+    todoRepeat: "Las tareas no se repiten en Plandera, así que estas se añaden una vez:"
+    unknownZone: "Zona horaria desconocida, así que la hora se toma como tu hora local:"
+    otherClockChange: "En esta zona horaria el cambio de hora es otro día, así que las fechas posteriores pueden variar una hora durante parte del año:"
+  providers:
+    google:
+      name: "Google Calendar"
+      steps: "En un ordenador, abre Google Calendar y ve a Configuración, Importar y exportar, Exportar. Elige aquí el archivo .zip tal como está."
+    apple:
+      name: "Calendario de Apple"
+      steps: "En un Mac, abre Calendario, selecciona un calendario y elige Archivo, Exportar, Exportar."
+    outlook:
+      name: "Outlook"
+      steps: "En Outlook.com, abre la configuración del calendario y ve a Calendarios compartidos. Publica el calendario, descárgalo desde el enlace ICS y después deja de publicarlo."
+    proton:
+      name: "Proton Calendar"
+      steps: "Abre Configuración, Todos los ajustes, Importar/exportar. Selecciona un calendario y descárgalo como ICS."
+    tuta:
+      name: "Tuta Calendar"
+      steps: "Haz clic en los tres puntos junto a un calendario y expórtalo."
+    nextcloud:
+      name: "Calendario de Nextcloud"
+      steps: "Edita un calendario con el lápiz junto a su nombre y expórtalo."

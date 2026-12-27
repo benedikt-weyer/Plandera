@@ -6,6 +6,7 @@ import { useError } from '@/utils/context/ErrorContext';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import { ExportSection } from './export-section';
 import { ImportSection } from './import-section';
+import { ImportCalendarsSection } from './import-calendars-section';
 import { DeleteSection } from './delete-section';
 import { FixSection } from './fix-section';
 import { PreferencesSection } from './preferences-section';
@@ -59,6 +60,7 @@ export function SettingsMain() {
 
         <TabsContent value="data" className="space-y-4">
           <ExportSection encryptionKey={encryptionKey} />
+          <ImportCalendarsSection />
           <ImportSection encryptionKey={encryptionKey} />
           <FixSection encryptionKey={encryptionKey} />
           <DeleteSection />

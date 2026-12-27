@@ -161,6 +161,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
         allowed_weekdays: decrypted.allowed_weekdays,
         allowed_time_start: decrypted.allowed_time_start,
         allowed_time_end: decrypted.allowed_time_end,
+        import_uid: decrypted.import_uid,
         projectId: task.project_id,
         displayOrder: task.display_order ?? 0,
         createdAt: task.created_at,
@@ -247,6 +248,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
         is_task_reservation_space: decrypted.is_task_reservation_space,
         parent_group_event_id: decrypted.parent_group_event_id,
         task_id: decrypted.task_id,
+        import_uid: decrypted.import_uid,
         createdAt: event.created_at,
         updatedAt: event.updated_at,
         user_id: event.user_id,
@@ -467,6 +469,7 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
       allowed_weekdays: task.allowed_weekdays,
       allowed_time_start: task.allowed_time_start,
       allowed_time_end: task.allowed_time_end,
+      import_uid: task.import_uid,
       project_id: task.projectId ? projectIdMap.get(task.projectId) : undefined,
       display_order: task.displayOrder,
     });
@@ -505,14 +508,15 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
   // tasks are already created); parent_group_event_id is wired up afterward since group
   // events may reference each other within this same batch.
   for (const event of data.data.calendarEvents) {
-    const recurrence_rule = event.recurrencePattern
+    // Older exports may hold only the readable pattern; the rule itself is complete.
+    const recurrence_rule = event.recurrence_rule ?? (event.recurrencePattern
       ? JSON.stringify({
           frequency: event.recurrencePattern.frequency,
           interval: event.recurrencePattern.interval,
           end_date: event.recurrencePattern.endDate,
           days_of_week: event.recurrencePattern.daysOfWeek,
         })
-      : event.recurrence_rule;
+      : undefined);
 
     const result = await backend.calendarEvents.create({
       title: event.title,
@@ -523,6 +527,8 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
       all_day: event.isAllDay,
       calendar_id: (event.calendarId && calendarIdMap.get(event.calendarId)) || event.calendarId || '',
       recurrence_rule,
+      recurrence_exception: event.recurrence_exception,
+      import_uid: event.import_uid,
       is_group_event: event.is_group_event,
       is_task_reservation_space: event.is_task_reservation_space,
       task_id: event.task_id ? taskIdMap.get(event.task_id) : undefined,
@@ -532,12 +538,9 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
   for (const event of data.data.calendarEvents) {
     const newId = eventIdMap.get(event.id);
     if (!newId) continue;
-    const updates: { id: string; parent_group_event_id?: string; recurrence_exception?: string[] } = { id: newId };
+    const updates: { id: string; parent_group_event_id?: string } = { id: newId };
     if (event.parent_group_event_id && eventIdMap.has(event.parent_group_event_id)) {
       updates.parent_group_event_id = eventIdMap.get(event.parent_group_event_id);
-    }
-    if (event.recurrence_exception) {
-      updates.recurrence_exception = event.recurrence_exception;
     }
     if (Object.keys(updates).length > 1) {
       await backend.calendarEvents.update(updates);

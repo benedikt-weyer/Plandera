@@ -326,7 +326,7 @@ settings:
   pleaseEnterDecryptionPassword: Please enter the password for encrypted data
   pleaseDryRunFirst: Please run a dry run first to validate the data
   failedToAnalyze: Failed to analyze import data
-  importCompleted: "Data import completed!\n\n{summary}\n\nNote: Duplicate items were automatically skipped. Please refresh the page to see your imported data."
+  importCompleted: "Data import completed!\n\n{summary}\n\nPlease refresh the page to see your imported data."
   importFailed: "Import failed: {error}"
   processedForImport: "Processed for import ({format} format): {summary}"
 
@@ -363,3 +363,57 @@ plan:
   readOnly: "Your trial has ended. Plandera is read-only: you can view, export and delete your data. Choose a plan to create and edit again."
   trialDaysLeft: "Trial: {days} days left"
   choosePlan: "Choose a plan"
+
+calendarImport:
+  title: "Import from other calendars"
+  description: "Bring your calendars and to-dos over from Google, Apple, Outlook, Proton, Tuta, Nextcloud and other apps that export .ics files. The files are read and encrypted on this device; the server never sees their contents."
+  howToExport: "How do I export my calendar there?"
+  chooseFiles: "Choose files (.ics or .zip)"
+  reading: "Reading..."
+  unreadableFiles: "No calendar found in: {files}"
+  found: "To add: events {events}, to-dos {tasks}."
+  known: "Already in Plandera: {count}."
+  target: "Where to put {name}"
+  newCalendar: "As a new calendar"
+  intoCalendar: "Into {name}"
+  skip: "Leave out"
+  includeCompleted: "Also import completed to-dos"
+  importing: "Importing {done} of {total}..."
+  nothingNew: "Nothing new to import"
+  import: "Import {count} entries"
+  untitled: "Untitled"
+  andMore: "and {count} more"
+  done: "Done. Events imported: {events}, to-dos: {tasks}."
+  stopped: "Stopped after {done} of {total} entries: {error} Import the same file again to add the rest; nothing is added twice."
+  undo: "Undo import from {date}"
+  undoing: "Undoing..."
+  undoTitle: "Undo this import?"
+  undoDescription: "This deletes everything it added (events: {events}, to-dos: {tasks}), including changes you made since."
+  undoConfirm: "Undo import"
+  undone: "The import was undone."
+  undoIncomplete: "{count} entries could not be deleted. Please try again."
+  issues:
+    unreadable: "Left out, because the entry has no readable date or title:"
+    repeatUnsupported: "Repeats in a way Plandera does not support, so only the first date is added:"
+    todoRepeat: "To-dos do not repeat in Plandera, so these are added once:"
+    unknownZone: "Unknown time zone, so the time is taken as your local time:"
+    otherClockChange: "The clocks change on other days in this time zone, so later dates can be an hour off for part of the year:"
+  providers:
+    google:
+      name: "Google Calendar"
+      steps: "On a computer, open Google Calendar, then Settings, Import & export, Export. Choose the .zip file here as it is."
+    apple:
+      name: "Apple Calendar"
+      steps: "On a Mac, open Calendar, select a calendar and choose File, Export, Export."
+    outlook:
+      name: "Outlook"
+      steps: "In Outlook.com, open the calendar settings, then Shared calendars. Publish the calendar, download it from the ICS link, then stop publishing it."
+    proton:
+      name: "Proton Calendar"
+      steps: "Open Settings, All settings, Import/export. Select a calendar and download it as ICS."
+    tuta:
+      name: "Tuta Calendar"
+      steps: "Click the three dots next to a calendar and export it."
+    nextcloud:
+      name: "Nextcloud Calendar"
+      steps: "Edit a calendar with the pencil next to its name and export it."

@@ -326,7 +326,7 @@ settings:
   pleaseEnterDecryptionPassword: Bitte geben Sie das Passwort für verschlüsselte Daten ein
   pleaseDryRunFirst: Bitte führen Sie zuerst einen Testlauf durch, um die Daten zu validieren
   failedToAnalyze: Analyse der Importdaten fehlgeschlagen
-  importCompleted: "Datenimport abgeschlossen!\n\n{summary}\n\nHinweis: Doppelte Einträge wurden automatisch übersprungen. Bitte aktualisieren Sie die Seite, um Ihre importierten Daten zu sehen."
+  importCompleted: "Datenimport abgeschlossen!\n\n{summary}\n\nBitte aktualisieren Sie die Seite, um Ihre importierten Daten zu sehen."
   importFailed: "Import fehlgeschlagen: {error}"
   processedForImport: "Für Import verarbeitet ({format} Format): {summary}"
 
@@ -363,3 +363,57 @@ plan:
   readOnly: "Deine Testphase ist abgelaufen. Plandera ist nur lesbar: Du kannst deine Daten ansehen, exportieren und löschen. Wähle einen Tarif, um wieder zu erstellen und zu bearbeiten."
   trialDaysLeft: "Testphase: noch {days} Tage"
   choosePlan: "Tarif wählen"
+
+calendarImport:
+  title: "Aus anderen Kalendern importieren"
+  description: "Übernimm deine Kalender und Aufgaben aus Google, Apple, Outlook, Proton, Tuta, Nextcloud und anderen Apps, die .ics-Dateien exportieren. Die Dateien werden auf diesem Gerät gelesen und verschlüsselt; der Server sieht ihren Inhalt nie."
+  howToExport: "Wie exportiere ich dort meinen Kalender?"
+  chooseFiles: "Dateien wählen (.ics oder .zip)"
+  reading: "Wird gelesen..."
+  unreadableFiles: "Kein Kalender gefunden in: {files}"
+  found: "Neu: Termine {events}, Aufgaben {tasks}."
+  known: "Schon in Plandera: {count}."
+  target: "Wohin mit {name}"
+  newCalendar: "Als neuer Kalender"
+  intoCalendar: "In {name}"
+  skip: "Weglassen"
+  includeCompleted: "Auch erledigte Aufgaben importieren"
+  importing: "{done} von {total} importiert..."
+  nothingNew: "Nichts Neues zu importieren"
+  import: "{count} Einträge importieren"
+  untitled: "Ohne Titel"
+  andMore: "und {count} weitere"
+  done: "Fertig. Importierte Termine: {events}, Aufgaben: {tasks}."
+  stopped: "Nach {done} von {total} Einträgen angehalten: {error} Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt angelegt."
+  undo: "Import vom {date} rückgängig machen"
+  undoing: "Wird rückgängig gemacht..."
+  undoTitle: "Diesen Import rückgängig machen?"
+  undoDescription: "Das löscht alles, was er hinzugefügt hat (Termine: {events}, Aufgaben: {tasks}), auch mit deinen Änderungen seitdem."
+  undoConfirm: "Import rückgängig machen"
+  undone: "Der Import wurde rückgängig gemacht."
+  undoIncomplete: "{count} Einträge konnten nicht gelöscht werden. Bitte versuche es noch einmal."
+  issues:
+    unreadable: "Weggelassen, weil der Eintrag kein lesbares Datum oder keinen Titel hat:"
+    repeatUnsupported: "Wiederholt sich auf eine Art, die Plandera nicht kennt, daher wird nur der erste Termin übernommen:"
+    todoRepeat: "Aufgaben wiederholen sich in Plandera nicht, daher werden diese einmal übernommen:"
+    unknownZone: "Unbekannte Zeitzone, daher gilt die Uhrzeit als deine Ortszeit:"
+    otherClockChange: "In dieser Zeitzone wird die Uhr an anderen Tagen umgestellt, daher können spätere Termine zeitweise eine Stunde abweichen:"
+  providers:
+    google:
+      name: "Google Kalender"
+      steps: "Öffne Google Kalender am Computer, dann Einstellungen, Importieren & Exportieren, Exportieren. Wähle die .zip-Datei hier so, wie sie ist."
+    apple:
+      name: "Apple Kalender"
+      steps: "Öffne am Mac die App Kalender, wähle einen Kalender und dann Ablage, Exportieren, Exportieren."
+    outlook:
+      name: "Outlook"
+      steps: "Öffne auf Outlook.com die Kalendereinstellungen, dann Freigegebene Kalender. Veröffentliche den Kalender, lade ihn über den ICS-Link herunter und beende danach die Veröffentlichung."
+    proton:
+      name: "Proton Calendar"
+      steps: "Öffne Einstellungen, Alle Einstellungen, Import/Export. Wähle einen Kalender und lade ihn als ICS herunter."
+    tuta:
+      name: "Tuta Calendar"
+      steps: "Klicke auf die drei Punkte neben einem Kalender und exportiere ihn."
+    nextcloud:
+      name: "Nextcloud Kalender"
+      steps: "Bearbeite einen Kalender über den Stift neben seinem Namen und exportiere ihn."
