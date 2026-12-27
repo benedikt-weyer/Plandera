@@ -15,15 +15,15 @@ export default function Home() {
         <div className="relative container mx-auto px-4 pt-20 pb-16 text-center">
           <div className="max-w-4xl mx-auto">
             <Badge variant="secondary" className="mb-6 text-sm font-medium">
-              Open Source • Self-Hostable • Privacy-First
+              End-to-end encrypted, self-hostable
             </Badge>
             <h1 className="text-5xl md:text-7xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400 bg-clip-text text-transparent mb-6">
               Plandera
             </h1>
             <p className="text-xl md:text-2xl text-slate-600 dark:text-slate-300 mb-8 leading-relaxed">
-              The perfect calendar-todolist combo for efficient task and event management. 
+              A calendar and to-do list in one app that plans your to-dos into your free time.
               <br className="hidden md:block" />
-              Privacy-focused, self-hostable, and beautifully designed.
+              Your entries are encrypted on your device.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button size="lg" className="text-base px-8 py-6" asChild>
@@ -33,7 +33,7 @@ export default function Home() {
                 </Link>
               </Button>
               <Button size="lg" variant="outline" className="text-base px-8 py-6" asChild>
-                <Link href="https://github.com/your-username/streamline-scheduler" target="_blank">
+                <Link href="https://github.com/benedikt-weyer/Plandera" target="_blank">
                   View on GitHub
                 </Link>
               </Button>
@@ -49,8 +49,8 @@ export default function Home() {
             Everything you need for productive scheduling
           </h2>
           <p className="text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
-            Streamline Scheduler combines powerful calendar and task management features 
-            with privacy-first design and easy self-hosting.
+            Plandera combines calendar and task management with end-to-end encryption
+            and self-hosting.
           </p>
         </div>
 
@@ -86,7 +86,7 @@ export default function Home() {
               </div>
               <CardTitle className="text-xl">Recurring Events</CardTitle>
               <CardDescription>
-                Set up repeating events and tasks with flexible patterns that adapt to your schedule.
+                Set up repeating events with flexible patterns that adapt to your schedule.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -98,7 +98,7 @@ export default function Home() {
               </div>
               <CardTitle className="text-xl">Privacy-Focused</CardTitle>
               <CardDescription>
-                Your data stays on your server. No tracking, no third-party analytics, complete control.
+                What you write is encrypted on your device before it is sent. Only you can read it.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -110,7 +110,7 @@ export default function Home() {
               </div>
               <CardTitle className="text-xl">Easy Self-Hosting</CardTitle>
               <CardDescription>
-                Simple deployment options with Docker, cloud providers, or manual setup for personal or team use.
+                Run it on your own server with Docker Compose or Kubernetes, free for personal use.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -122,7 +122,7 @@ export default function Home() {
               </div>
               <CardTitle className="text-xl">Modern Design</CardTitle>
               <CardDescription>
-                Beautiful, responsive interface built with shadcn/ui and Tailwind CSS. Full dark/light theme support.
+                Works on large and small screens, with a light and a dark theme.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -135,7 +135,7 @@ export default function Home() {
           </h3>
           <div className="flex flex-wrap justify-center gap-3">
             {[
-              "Next.js 14+",
+              "Next.js",
               "React",
               "TypeScript", 
               "Tailwind CSS",
@@ -155,10 +155,10 @@ export default function Home() {
           <Card className="max-w-4xl mx-auto border-0 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
             <CardContent className="p-12">
               <h3 className="text-3xl font-bold mb-4">
-                Ready to streamline your scheduling?
+                Ready to plan your day?
               </h3>
               <p className="text-xl mb-8 text-blue-100">
-                Join thousands of users who've taken control of their time with Streamline Scheduler.
+                Put your to-dos and your calendar in one place.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button size="lg" variant="secondary" className="text-base px-8 py-6" asChild>
@@ -168,7 +168,7 @@ export default function Home() {
                   </Link>
                 </Button>
                 <Button size="lg" variant="outline" className="text-base px-8 py-6 border-white text-white hover:bg-white hover:text-blue-600" asChild>
-                  <Link href="https://github.com/your-username/streamline-scheduler" target="_blank">
+                  <Link href="https://github.com/benedikt-weyer/Plandera" target="_blank">
                     Self-Host Guide
                   </Link>
                 </Button>

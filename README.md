@@ -1,14 +1,14 @@
-# Streamline Scheduler
+# Plandera
 
-Streamline Scheduler is an open source self-hostable calendar-todolist combo with end-to-end encryption, which provides fast and efficient streamlined scheduling of tasks and events. It can be used as a standalone todolist app and/or calendar app. The frontend is built with Next.js, React, TypeScript, Tailwind CSS, and shadcn/ui components, featuring client-side encryption. The backend uses a custom Rust API with Axum framework and PostgreSQL. Privacy-focused and easy self-hosting first.
+Plandera is a source-available, self-hostable calendar-todolist combo with end-to-end encryption, which provides fast and efficient streamlined scheduling of tasks and events. It can be used as a standalone todolist app and/or calendar app. The frontend is built with Next.js, React, TypeScript, Tailwind CSS, and shadcn/ui components, featuring client-side encryption. The backend uses a custom Rust API with Axum framework and PostgreSQL. Privacy-focused and easy self-hosting first.
 
 ## Features
 
 - 📅 **Calendar Management** - Create, edit, and manage events with support for recurring patterns
 - ✅ **Todo List** - Efficient task management with priorities and due dates
-- 🔄 **Recurring Events & Tasks** - Set up repeating events and tasks with flexible patterns
-- 🔒 **End-to-End Encryption** - All data is encrypted client-side before transmission
-- 🏠 **Easy Self-Hosting** - Simple deployment options for personal or team use
+- 🔄 **Recurring Events** - Set up repeating events with flexible patterns
+- 🔒 **End-to-End Encryption** - The content of every entry is encrypted client-side before transmission
+- 🏠 **Easy Self-Hosting** - Simple deployment options for personal use
 - 🎨 **Modern UI** - Beautiful, responsive interface built with Next.js, React, and shadcn/ui
 - ⚡ **Real-time Sync** - WebSocket-based real-time updates across all devices
 - 📴 **Works Offline** - Keeps an encrypted local copy; changes made offline are sent when you are back online
@@ -64,8 +64,8 @@ See [apps/docs/deployment/K8S_QUICKSTART.md](./apps/docs/deployment/K8S_QUICKSTA
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/your-username/streamline-scheduler.git
-   cd streamline-scheduler
+   git clone https://github.com/benedikt-weyer/Plandera.git
+   cd Plandera
    ```
 
 2. **Set up environment variables**:
@@ -162,8 +162,8 @@ JWT_SECRET=your-super-secret-jwt-token-with-at-least-32-characters-long
 3. **Deploy Application**:
    ```bash
    # Clone repository
-   git clone https://github.com/your-username/streamline-scheduler.git
-   cd streamline-scheduler
+   git clone https://github.com/benedikt-weyer/Plandera.git
+   cd Plandera
    
    # Set up production environment
    cp apps/backend/env.example apps/backend/.env.production
