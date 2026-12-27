@@ -24,7 +24,7 @@ export default async function RootLayout({
     <html lang="en" className={geistSans.className} suppressHydrationWarning>
       <head>
         <title>Plandera</title>
-        <meta name="description" content="Open source self hostable secure calendar todolist combo" />
+        <meta name="description" content="Calendar and to-do list in one app, end-to-end encrypted" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/icon.png" />
       </head>
