@@ -1,5 +1,7 @@
-/** Opens the files other apps export: `.ics` and `.csv`, or a ZIP of them. */
+/** Opens the files other apps export: `.ics`, `.csv` and Google's `Tasks.json`, or a ZIP of them. */
 import { isIcsText, parseIcs } from '@/utils/calendar/ics-parser';
+import { readGoogleTasks } from './google-tasks';
+import { readTable, type ImportTable } from './table';
 import { readTickTick } from './ticktick';
 import { readTodoist, todoistProjectName } from './todoist';
 import type { ImportSource } from './types';
@@ -26,6 +28,9 @@ async function inflate(data: Uint8Array<ArrayBuffer>, budget: number): Promise<U
   }
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
+
+/** Of the many JSON files Google Takeout can hold, only those named after the to-dos are opened. */
+const EXPORT_IN_ZIP = /\.(?:ics|csv)$|(?:tasks|aufgaben|tareas)[^/]*\.json$/i;
 
 /** The files of known kinds in a ZIP. */
 async function unzipExports(zip: Uint8Array<ArrayBuffer>): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }[]> {
@@ -54,7 +59,7 @@ async function unzipExports(zip: Uint8Array<ArrayBuffer>): Promise<{ name: strin
     const name = new TextDecoder().decode(zip.subarray(entry + 46, entry + 46 + nameLength));
     entry += 46 + nameLength + view.getUint16(entry + 30, true) + view.getUint16(entry + 32, true);
 
-    if (!/\.(?:ics|csv)$/i.test(name) || name.startsWith('__MACOSX/')) {
+    if (!EXPORT_IN_ZIP.test(name) || name.startsWith('__MACOSX/')) {
       continue;
     }
     if (view.getUint32(header, true) !== LOCAL_HEADER || flags & ENCRYPTED_FLAG || (method !== 0 && method !== 8)) {
@@ -78,19 +83,27 @@ function decodeText(data: Uint8Array): string {
   }
 }
 
-const baseName = (path: string) => path.split('/').pop()!.replace(/\.(?:ics|ical|icalendar|csv|zip)$/i, '');
+const baseName = (path: string) => path.split('/').pop()!.replace(/\.(?:ics|ical|icalendar|csv|json|zip)$/i, '');
 
-/** What is in one chosen file; nothing if it is no export of a known app. */
-export async function readImportFile(file: File): Promise<ImportSource[]> {
+export interface ImportFile {
+  sources: ImportSource[];
+  /** CSV files of unknown apps; the user has to say what their columns are. */
+  tables: ImportTable[];
+}
+
+/** What is in one chosen file; nothing if it is no export this can read. */
+export async function readImportFile(file: File): Promise<ImportFile> {
   const data = new Uint8Array(await file.arrayBuffer());
   const isZip = data[0] === 0x50 && data[1] === 0x4b;
   const entries = (isZip ? await unzipExports(data) : [{ name: file.name, data }]).map((entry) => ({
     fileName: baseName(entry.name),
+    isCsv: /\.csv$/i.test(entry.name),
     text: decodeText(entry.data),
   }));
   const projectNames = entries.map(({ fileName }) => todoistProjectName(fileName));
 
-  return entries.flatMap(({ fileName, text }, index) => {
+  const tables: ImportTable[] = [];
+  const sources = entries.flatMap(({ fileName, isCsv, text }, index): ImportSource[] => {
     if (isIcsText(text)) {
       const { name, ...calendar } = parseIcs(text);
       return [{ ...calendar, name: name ?? fileName }];
@@ -99,6 +112,12 @@ export async function readImportFile(file: File): Promise<ImportSource[]> {
     // Projects of the same name are only told apart by the id in the file name.
     const isOnlyOne = projectNames.filter((name) => name === project).length === 1;
     const todoist = readTodoist(text, project, isOnlyOne ? project : fileName);
-    return todoist ? [todoist] : (readTickTick(text) ?? []);
+    const known = todoist ? [todoist] : (readTickTick(text) ?? readGoogleTasks(text));
+    const table = known || !isCsv ? null : readTable(text, fileName);
+    if (table) {
+      tables.push(table);
+    }
+    return known ?? [];
   });
+  return { sources, tables };
 }

@@ -177,24 +177,33 @@ const asFile = (name: string, data: Buffer | string) => {
 
 describe("readImportFile", () => {
   it("opens the ZIP file Google exports", async () => {
-    const files = await readImportFile(asFile("me.ical.zip", zip({ "me@example.com.ics": ics(...vevent("a")), "Family.ics": ics(...vevent("b")), "notes.txt": "x" })));
+    const { sources: files } = await readImportFile(asFile("me.ical.zip", zip({ "me@example.com.ics": ics(...vevent("a")), "Family.ics": ics(...vevent("b")), "notes.txt": "x" })));
     expect(files.map(({ name, events }) => [name, events.length])).toEqual([["me@example.com", 1], ["Family", 1]]);
   });
 
   it("opens a Todoist backup, also with two projects of one name", async () => {
     const csv = "TYPE,CONTENT,INDENT\ntask,Call,1";
-    const files = await readImportFile(asFile("backup.zip", zip({ "Home [1].csv": csv, "Home [2].csv": csv, "Work [3].csv": csv })));
+    const { sources: files } = await readImportFile(asFile("backup.zip", zip({ "Home [1].csv": csv, "Home [2].csv": csv, "Work [3].csv": csv })));
     expect(files.map(({ name }) => name)).toEqual(["Home", "Home", "Work"]);
     expect(new Set(files.map(({ todos }) => todos[0].uid)).size).toBe(3);
   });
 
+  it("opens Google Takeout and hands over tables of unknown apps", async () => {
+    const tasks = JSON.stringify({ kind: "tasks#taskLists", items: [{ title: "My tasks", items: [{ id: "1", title: "Call" }] }] });
+    const { sources, tables } = await readImportFile(
+      asFile("takeout.zip", zip({ "Takeout/Tasks/Tasks.json": tasks, "Takeout/Other/data.json": "{}", "Takeout/list.csv": "Name;Date\nMilk;1.1.2027" })),
+    );
+    expect(sources.map(({ name, todos }) => [name, todos.length])).toEqual([["My tasks", 1]]);
+    expect(tables).toEqual([{ name: "list", columns: ["Name", "Date"], rows: [["Milk", "1.1.2027"]] }]);
+  });
+
   it("reads the encoding of old Windows programs", async () => {
-    const [{ events }] = await readImportFile(asFile("a.ics", Buffer.from(ics("BEGIN:VEVENT", "UID:u", "SUMMARY:Müll", "DTSTART:20260710", "END:VEVENT"), "latin1")));
+    const { sources: [{ events }] } = await readImportFile(asFile("a.ics", Buffer.from(ics("BEGIN:VEVENT", "UID:u", "SUMMARY:Müll", "DTSTART:20260710", "END:VEVENT"), "latin1")));
     expect(events[0].title).toBe("Müll");
   });
 
   it("finds nothing in other files", async () => {
-    expect(await readImportFile(asFile("a.txt", "hello"))).toEqual([]);
+    expect(await readImportFile(asFile("a.txt", "hello"))).toEqual({ sources: [], tables: [] });
     await expect(readImportFile(asFile("a.zip", "PK nonsense"))).rejects.toThrow("ZIP");
   });
 });

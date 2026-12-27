@@ -1,5 +1,6 @@
 # English translations
 common:
+  continue: Continue
   save: Save
   saving: Saving...
   cancel: Cancel
@@ -366,9 +367,9 @@ plan:
 
 calendarImport:
   title: "Import from other apps"
-  description: "Bring your calendars and to-dos over from Google, Apple, Outlook, Proton, Tuta, Nextcloud, Todoist, TickTick and other apps that export .ics files. The files are read and encrypted on this device; the server never sees their contents."
+  description: "Bring your calendars and to-dos over from Google, Apple, Outlook, Proton, Tuta, Nextcloud, Todoist, TickTick and other apps that export .ics or .csv files. The files are read and encrypted on this device; the server never sees their contents."
   howToExport: "How do I export my data there?"
-  chooseFiles: "Choose files (.ics, .csv or .zip)"
+  chooseFiles: "Choose files (.ics, .csv, .json or .zip)"
   reading: "Reading..."
   unreadableFiles: "Found nothing to import in: {files}"
   found: "To add: events {events}, to-dos {tasks}."
@@ -402,6 +403,22 @@ calendarImport:
     otherClockChange: "The clocks change on other days in this time zone, so later dates can be an hour off for part of the year:"
     dateUnreadable: "The date is not clear, so it is in the description instead:"
     note: "Notes are added as to-dos:"
+  table:
+    description: "Plandera does not know this app. Choose which column holds what; columns you do not choose are left out."
+    none: "No column"
+    order: "Order in dates like 03/04/2026"
+    dayFirst: "Day first (3 April)"
+    monthFirst: "Month first (March 4)"
+    preview: "It will look like this:"
+    needsTitle: "Choose the column with the titles of the to-dos."
+    fields:
+      title: "Title"
+      notes: "Description"
+      due: "Due date"
+      list: "Project"
+      tags: "Tags"
+      priority: "Priority"
+      completed: "Completed"
   providers:
     google:
       name: "Google Calendar"
@@ -421,9 +438,15 @@ calendarImport:
     nextcloud:
       name: "Nextcloud Calendar"
       steps: "Edit a calendar with the pencil next to its name and export it."
+    googleTasks:
+      name: "Google Tasks"
+      steps: "Open takeout.google.com, deselect everything, select only Tasks and create the export. Choose the .zip file here as it is."
     todoist:
       name: "Todoist"
       steps: "For everything at once (paid plans): open Settings, Backups, and download a backup. Choose the .zip file here as it is. For a single project: open its three-dot menu, then Import & export, Export to CSV. Completed to-dos are not in these files."
     ticktick:
       name: "TickTick"
       steps: "In the web app, open Settings, then Backup, and generate a backup. If Plandera finds nothing in the file, switch TickTick to English and generate it again."
+    other:
+      name: "Other apps"
+      steps: "Export your calendar as an .ics file, or your to-dos as a .csv file. For a .csv file, Plandera asks which column holds what. A table from Excel or Google Sheets works too if you save it as CSV."

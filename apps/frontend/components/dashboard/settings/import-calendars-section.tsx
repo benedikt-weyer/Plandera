@@ -12,15 +12,17 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getBackend } from '@/utils/api/backend-interface';
 import { getDecryptedBackend } from '@/utils/api/decrypted-backend';
-import { useTranslation } from '@/utils/context/LanguageContext';
+import { useLanguage, useTranslation } from '@/utils/context/LanguageContext';
 import {
   isWritableCalendar, loadLastImport, planImport, runImport, saveLastImport, startRecord, undoImport,
   type ImportPlan, type ImportRecord, type PlannedSource,
 } from '@/utils/import/calendar-import';
 import { readImportFile } from '@/utils/import/import-files';
+import { guessFields, readTableTodos, type ImportTable, type TableChoice } from '@/utils/import/table';
 import type { ImportIssue, ImportIssueKind, ImportSource } from '@/utils/import/types';
+import { ImportTableForm } from './import-table-form';
 
-const PROVIDERS = ['google', 'apple', 'outlook', 'proton', 'tuta', 'nextcloud', 'todoist', 'ticktick'] as const;
+const PROVIDERS = ['google', 'apple', 'outlook', 'proton', 'tuta', 'nextcloud', 'googleTasks', 'todoist', 'ticktick', 'other'] as const;
 const NEW = 'new';
 const SKIP = 'skip';
 /** Titles listed for each kind of problem. */
@@ -31,8 +33,11 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 /** Brings calendars and to-dos over from other apps, from their export files. */
 export function ImportCalendarsSection() {
   const { t } = useTranslation();
+  const { language } = useLanguage();
   const fileInput = useRef<HTMLInputElement>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  /** Files whose columns the user has to name before there is a plan. */
+  const [open, setOpen] = useState<{ sources: ImportSource[]; tables: { table: ImportTable; choice: TableChoice }[] } | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [calendars, setCalendars] = useState<{ id: string; name: string }[]>([]);
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
@@ -63,6 +68,36 @@ export function ImportCalendarsSection() {
     }
   };
 
+  const makePlan = async (sources: ImportSource[]) => {
+    const backend = getDecryptedBackend();
+    const [newPlan, allCalendars, allProjects] = await Promise.all([
+      planImport(sources, backend), backend.calendars.getAll(), backend.projects.getAll({ all: true }),
+    ]);
+    const writable = allCalendars.data.filter(isWritableCalendar);
+    setCalendars(writable);
+    setProjects(allProjects.data);
+    setTargets(newPlan.sources.map(({ isCalendar, knownCalendarId, knownProjectId }) =>
+      (isCalendar ? writable.find(({ id }) => id === knownCalendarId)?.id : knownProjectId) ?? NEW));
+    setPlan(newPlan);
+  };
+
+  const tableSources = open?.tables.flatMap(({ table, choice }) => readTableTodos(table, choice, language)) ?? [];
+
+  const handleColumns = async () => {
+    if (!open) {
+      return;
+    }
+    setBusy('reading');
+    try {
+      await makePlan([...open.sources, ...tableSources]);
+      setOpen(null);
+    } catch (error) {
+      setMessage({ ok: false, text: messageOf(error) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const handleFiles = async (files: File[]) => {
     if (files.length === 0) {
       return;
@@ -70,31 +105,33 @@ export function ImportCalendarsSection() {
     setBusy('reading');
     setMessage(null);
     setPlan(null);
+    setOpen(null);
     try {
+      const tables: ImportTable[] = [];
       const read: ImportSource[] = [];
       const failed: string[] = [];
       for (const file of files) {
         const found = await readImportFile(file).catch((error) => {
           console.error('Reading an export file failed:', error);
-          return [];
+          return { sources: [], tables: [] };
         });
-        read.push(...found);
-        if (found.length === 0) {
+        read.push(...found.sources);
+        tables.push(...found.tables);
+        if (found.sources.length + found.tables.length === 0) {
           failed.push(file.name);
         }
       }
       setUnreadable(failed);
-      if (read.length > 0) {
-        const backend = getDecryptedBackend();
-        const [newPlan, allCalendars, allProjects] = await Promise.all([
-          planImport(read, backend), backend.calendars.getAll(), backend.projects.getAll({ all: true }),
-        ]);
-        const writable = allCalendars.data.filter(isWritableCalendar);
-        setCalendars(writable);
-        setProjects(allProjects.data);
-        setTargets(newPlan.sources.map(({ isCalendar, knownCalendarId, knownProjectId }) =>
-          (isCalendar ? writable.find(({ id }) => id === knownCalendarId)?.id : knownProjectId) ?? NEW));
-        setPlan(newPlan);
+      if (tables.length > 0) {
+        setOpen({
+          sources: read,
+          tables: tables.map((table) => ({
+            table,
+            choice: { fields: guessFields(table.columns), monthFirst: navigator.language === 'en-US' },
+          })),
+        });
+      } else if (read.length > 0) {
+        await makePlan(read);
       }
     } catch (error) {
       setMessage({ ok: false, text: messageOf(error) });
@@ -124,8 +161,7 @@ export function ImportCalendarsSection() {
     setDone(0);
     setMessage(null);
     try {
-      const choices = plan.sources.flatMap((planned, index) =>
-        {
+      const choices = plan.sources.flatMap((planned, index) => {
         if (targets[index] === SKIP) {
           return [];
         }
@@ -206,7 +242,7 @@ export function ImportCalendarsSection() {
         ref={fileInput}
         type="file"
         multiple
-        accept=".ics,.ical,.icalendar,.csv,.zip,text/calendar,text/csv,application/zip"
+        accept=".ics,.ical,.icalendar,.csv,.json,.zip,text/calendar,text/csv,application/json,application/zip"
         className="hidden"
         data-testid="import-files"
         aria-label={t('calendarImport.chooseFiles')}
@@ -221,6 +257,28 @@ export function ImportCalendarsSection() {
         <p role="alert" className="text-sm text-red-600">
           {t('calendarImport.unreadableFiles', { files: unreadable.join(', ') })}
         </p>
+      )}
+
+      {open && (
+        <div className="space-y-4">
+          {open.tables.map(({ table, choice }, index) => (
+            <ImportTableForm
+              key={index}
+              table={table}
+              choice={choice}
+              onChange={(changed) => setOpen({
+                ...open,
+                tables: open.tables.map((entry, i) => (i === index ? { table, choice: changed } : entry)),
+              })}
+            />
+          ))}
+          <Button
+            disabled={busy !== null || open.sources.length + tableSources.length === 0}
+            onClick={() => void handleColumns()}
+          >
+            {t('common.continue')}
+          </Button>
+        </div>
       )}
 
       {plan && (

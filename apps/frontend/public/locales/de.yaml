@@ -1,5 +1,6 @@
 # German translations
 common:
+  continue: Weiter
   save: Speichern
   saving: Wird gespeichert...
   cancel: Abbrechen
@@ -366,9 +367,9 @@ plan:
 
 calendarImport:
   title: "Aus anderen Apps importieren"
-  description: "Übernimm deine Kalender und Aufgaben aus Google, Apple, Outlook, Proton, Tuta, Nextcloud, Todoist, TickTick und anderen Apps, die .ics-Dateien exportieren. Die Dateien werden auf diesem Gerät gelesen und verschlüsselt; der Server sieht ihren Inhalt nie."
+  description: "Übernimm deine Kalender und Aufgaben aus Google, Apple, Outlook, Proton, Tuta, Nextcloud, Todoist, TickTick und anderen Apps, die .ics- oder .csv-Dateien exportieren. Die Dateien werden auf diesem Gerät gelesen und verschlüsselt; der Server sieht ihren Inhalt nie."
   howToExport: "Wie exportiere ich dort meine Daten?"
-  chooseFiles: "Dateien wählen (.ics, .csv oder .zip)"
+  chooseFiles: "Dateien wählen (.ics, .csv, .json oder .zip)"
   reading: "Wird gelesen..."
   unreadableFiles: "Nichts zum Importieren gefunden in: {files}"
   found: "Neu: Termine {events}, Aufgaben {tasks}."
@@ -402,6 +403,22 @@ calendarImport:
     otherClockChange: "In dieser Zeitzone wird die Uhr an anderen Tagen umgestellt, daher können spätere Termine zeitweise eine Stunde abweichen:"
     dateUnreadable: "Das Datum ist nicht eindeutig, daher steht es stattdessen in der Beschreibung:"
     note: "Notizen werden als Aufgaben übernommen:"
+  table:
+    description: "Plandera kennt diese App nicht. Wähle, was in welcher Spalte steht; nicht gewählte Spalten werden weggelassen."
+    none: "Keine Spalte"
+    order: "Reihenfolge bei Daten wie 03/04/2026"
+    dayFirst: "Tag zuerst (3. April)"
+    monthFirst: "Monat zuerst (4. März)"
+    preview: "So sieht es dann aus:"
+    needsTitle: "Wähle die Spalte mit den Titeln der Aufgaben."
+    fields:
+      title: "Titel"
+      notes: "Beschreibung"
+      due: "Fälligkeit"
+      list: "Projekt"
+      tags: "Tags"
+      priority: "Priorität"
+      completed: "Erledigt"
   providers:
     google:
       name: "Google Kalender"
@@ -421,9 +438,15 @@ calendarImport:
     nextcloud:
       name: "Nextcloud Kalender"
       steps: "Bearbeite einen Kalender über den Stift neben seinem Namen und exportiere ihn."
+    googleTasks:
+      name: "Google Tasks"
+      steps: "Öffne takeout.google.com, hebe die gesamte Auswahl auf, wähle nur Tasks (Aufgaben) und erstelle den Export. Wähle die .zip-Datei hier so, wie sie ist."
     todoist:
       name: "Todoist"
       steps: "Für alles auf einmal (bezahlte Tarife): Öffne Einstellungen, Backups, und lade ein Backup herunter. Wähle die .zip-Datei hier so, wie sie ist. Für ein einzelnes Projekt: Öffne sein Drei-Punkte-Menü, dann Importieren & Exportieren, als CSV exportieren. Erledigte Aufgaben sind in diesen Dateien nicht enthalten."
     ticktick:
       name: "TickTick"
       steps: "Öffne in der Web-App Einstellungen, dann Backup, und erstelle ein Backup. Wenn Plandera in der Datei nichts findet, stelle TickTick auf Englisch um und erstelle es noch einmal."
+    other:
+      name: "Andere Apps"
+      steps: "Exportiere deinen Kalender als .ics-Datei oder deine Aufgaben als .csv-Datei. Bei einer .csv-Datei fragt Plandera, was in welcher Spalte steht. Auch eine Tabelle aus Excel oder Google Sheets geht, wenn du sie als CSV speicherst."
