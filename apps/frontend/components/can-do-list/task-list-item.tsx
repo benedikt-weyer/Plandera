@@ -48,6 +48,7 @@ import {
 import { useTranslation, useDateLocale } from "@/utils/context/LanguageContext";
 import { useDraggable } from "@/lib/flexyDND";
 import { useSwipeable } from "@/lib/easySwipe";
+import { cn } from "@/lib/shadcn-utils";
 import { useTaskNavigation } from "@/stores/task-navigation-store";
 import {
   DropdownMenu,
@@ -321,6 +322,21 @@ export default function TaskListItem({
     ? projects.find((p) => p.id === task.project_id)?.color
     : null;
 
+  const priorityText = getPriorityDisplayText(
+    calculatePriority(task.impact, task.urgency),
+  );
+  const hasDetails = Boolean(
+    task.duration_minutes ||
+      task.due_date ||
+      priorityText ||
+      isBlocked ||
+      isUnblocked ||
+      isBlocking ||
+      isScheduled ||
+      task.my_day ||
+      (showProjectName && projectName),
+  );
+
   const handleToggleCompleteClick = async () => {
     if (!task.completed) {
       // Check if task is blocked before completing
@@ -405,7 +421,7 @@ export default function TaskListItem({
           (dragRef as any).current = node;
           (swipeRef as any).current = node;
         }}
-        className="relative overflow-hidden rounded-md"
+        className="group/task relative overflow-hidden rounded-md [container-type:inline-size]"
       >
         {/* Background swipe indicators - fixed position, fill entire space */}
         {swipeOffset > 0 && (
@@ -477,7 +493,7 @@ export default function TaskListItem({
           {/* Main content area */}
           <div className="flex-1 min-w-0">
             {/* Task name row */}
-            <div className="flex items-center space-x-3 p-3 md:p-3 py-4 md:py-3">
+            <div className="flex items-center space-x-3 px-3 py-4 md:py-3">
               {/* Checkbox with generous clickable area */}
               <div
                 className="flex items-center justify-center cursor-pointer -ml-2 -my-2 py-2 px-2"
@@ -519,7 +535,7 @@ export default function TaskListItem({
                 role={taskClickBehavior === "edit" ? "button" : undefined}
                 tabIndex={taskClickBehavior === "edit" ? 0 : undefined}
               >
-                <span className="block line-clamp-2 md:truncate">
+                <span className="line-clamp-2 break-words" title={task.content}>
                   {task.content}
                 </span>
                 {task.description && (
@@ -528,36 +544,12 @@ export default function TaskListItem({
                   </span>
                 )}
               </span>
-              {/* Show blocked indicator on the same line for mobile */}
-              {isBlocked && (
-                <div className="md:hidden flex items-center">
-                  <Shield className="h-4 w-4 text-red-500 dark:text-red-400" />
-                </div>
-              )}
-              {/* Show unblocked indicator on the same line for mobile */}
-              {isUnblocked && (
-                <div className="md:hidden flex items-center">
-                  <Shield className="h-4 w-4 text-green-500 dark:text-green-400" />
-                </div>
-              )}
-              {/* Show blocking indicator on the same line for mobile */}
-              {isBlocking && (
-                <div className="md:hidden flex items-center">
-                  <Lock className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-                </div>
-              )}
             </div>
 
-            {/* Badges row - only show on mobile when there are badges */}
-            {(task.duration_minutes ||
-              task.due_date ||
-              isBlocked ||
-              isUnblocked ||
-              isBlocking ||
-              (showProjectName && projectName)) && (
-              <div className="md:hidden flex items-center space-x-1 pl-12 pr-3 pb-3">
+            {hasDetails && (
+              <div className="flex flex-wrap items-center gap-1 pl-12 pr-3 pb-3 -mt-1">
                 {isBlocked && (
-                  <span className="text-xs text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1">
+                  <span className="text-xs text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1 whitespace-nowrap">
                     <Shield className="h-3 w-3" />
                     Blocked
                     {blockingTask
@@ -566,7 +558,7 @@ export default function TaskListItem({
                   </span>
                 )}
                 {isUnblocked && (
-                  <span className="text-xs text-green-800 dark:text-green-200 bg-green-100 dark:bg-green-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1">
+                  <span className="text-xs text-green-800 dark:text-green-200 bg-green-100 dark:bg-green-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1 whitespace-nowrap">
                     <Shield className="h-3 w-3" />
                     Unblocked
                     {blockingTask
@@ -578,7 +570,7 @@ export default function TaskListItem({
                   <TooltipProvider>
                     <Tooltip delayDuration={0}>
                       <TooltipTrigger asChild>
-                        <span className="text-xs text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1">
+                        <span className="text-xs text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1 whitespace-nowrap">
                           <Lock className="h-3 w-3" />
                           Blocking {blockedTasks.length} task
                           {blockedTasks.length === 1 ? "" : "s"}
@@ -605,7 +597,7 @@ export default function TaskListItem({
                 )}
                 {showProjectName && projectName && (
                   <span
-                    className="text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 border"
+                    className="whitespace-nowrap text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 border"
                     style={{
                       borderColor: projectColor || "#6b7280",
                       color: projectColor || "#6b7280",
@@ -619,72 +611,149 @@ export default function TaskListItem({
                   </span>
                 )}
                 {task.duration_minutes && (
-                  <span className="text-xs text-background bg-muted-foreground px-2 py-[2px] rounded-sm flex items-center gap-1">
+                  <span className="text-xs text-background bg-muted-foreground px-2 py-[2px] rounded-sm flex items-center gap-1 whitespace-nowrap">
                     <Clock className="h-3 w-3" />
                     {formatDuration(task.duration_minutes)}
                   </span>
                 )}
-                {(() => {
-                  // Use actual impact and urgency values from task
-                  const priority = calculatePriority(task.impact, task.urgency);
-                  const priorityText = getPriorityDisplayText(priority);
-                  const urgencyForColor = task.urgency || task.impact || 0;
-
-                  if (priorityText && priority) {
-                    return (
-                      <span
-                        className={`text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 ${getUrgencyColorClass(urgencyForColor)}`}
-                      >
-                        <Zap className="h-3 w-3" />
-                        {priorityText}
-                      </span>
-                    );
-                  }
-                  return null;
-                })()}
+                {priorityText && (
+                  <span
+                    className={`whitespace-nowrap text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 ${getUrgencyColorClass(task.urgency || task.impact || 0)}`}
+                  >
+                    <Zap className="h-3 w-3" />
+                    {priorityText}
+                  </span>
+                )}
                 {task.due_date && (
                   <span
-                    className={`text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 ${getDueDateColorClass(new Date(task.due_date))}`}
+                    className={`whitespace-nowrap text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 ${getDueDateColorClass(new Date(task.due_date))}`}
                   >
                     <Calendar className="h-3 w-3" />
                     {formatDueDate(new Date(task.due_date), t, dateLocale)}
+                  </span>
+                )}
+                {isScheduled && (
+                  <span className="text-green-600" title="Task is scheduled">
+                    <CheckCircle className="h-4 w-4" />
+                    <span className="sr-only">Task is scheduled</span>
+                  </span>
+                )}
+                {task.my_day && (
+                  <span className="text-amber-500" title={t("tasks.myDay")}>
+                    <Sun className="h-4 w-4" />
+                    <span className="sr-only">{t("tasks.myDay")}</span>
                   </span>
                 )}
               </div>
             )}
           </div>
 
-          {/* Action buttons - vertically centered */}
-          <div className="flex items-center space-x-1 pr-2 self-center">
-            {/* Mobile: 3-dot menu */}
-            <div className="md:hidden flex items-center gap-1">
-              <div
-                onClick={(e) => e.stopPropagation()}
+          {/* Always there on touch screens. With a mouse, they lie over the end
+              of the row while it is pointed at or used with the keyboard. */}
+          <div
+            className={cn(
+              "flex items-center self-center pr-2",
+              "[@media(hover:hover)]:absolute [@media(hover:hover)]:right-1 [@media(hover:hover)]:top-1/2 [@media(hover:hover)]:-translate-y-1/2",
+              "[@media(hover:hover)]:rounded-md [@media(hover:hover)]:border [@media(hover:hover)]:bg-background [@media(hover:hover)]:pr-0 [@media(hover:hover)]:shadow-sm",
+              "[@media(hover:hover)]:opacity-0 group-hover/task:opacity-100 group-has-[:focus-visible]/task:opacity-100 has-[[data-state=open]]:opacity-100",
+            )}
+            data-testid="task-actions"
+          >
+            <div
+              className="[@media(hover:none)]:[@container(max-width:18rem)]:hidden"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <DurationPresetPicker
+                disabled={isUpdating}
+                selectedDuration={task.duration_minutes ?? undefined}
+                onSelectDuration={(minutes) =>
+                  handleQuickDurationUpdate(minutes)
+                }
+                onClearDuration={() => handleQuickDurationUpdate(undefined)}
+              />
+            </div>
+            <div
+              className="[@media(hover:none)]:[@container(max-width:18rem)]:hidden"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <PriorityPresetPicker
+                disabled={isUpdating}
+                impact={task.impact ?? undefined}
+                urgency={task.urgency ?? undefined}
+                onSelectPriority={handleQuickPriorityUpdate}
+                onClearPriority={() =>
+                  handleQuickPriorityUpdate(undefined, undefined)
+                }
+              />
+            </div>
+            {/* All buttons where a mouse is used and the list is wide enough */}
+            <div className="hidden [@media(hover:hover)]:[@container(min-width:36rem)]:flex items-center">
+              {onScheduleTask && !isScheduled && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onScheduleTask(task.id)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="text-muted-foreground hover:text-foreground p-2"
+                  title="Schedule to next free slot"
+                >
+                  <Calendar className="h-4 w-4" />
+                  <span className="sr-only">Schedule to calendar</span>
+                </Button>
+              )}
+              {onToggleMyDay && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onToggleMyDay(task.id)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className={`p-2 ${task.my_day ? "text-amber-500 hover:text-amber-600" : "text-muted-foreground hover:text-foreground"}`}
+                  title={task.my_day ? "Remove from My Day" : "Add to My Day"}
+                >
+                  <Sun className="h-4 w-4" />
+                  <span className="sr-only">
+                    {task.my_day ? "Remove from My Day" : "Add to My Day"}
+                  </span>
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleCopy}
                 onPointerDown={(e) => e.stopPropagation()}
+                className="text-muted-foreground hover:text-foreground p-2"
               >
-                <DurationPresetPicker
-                  disabled={isUpdating}
-                  selectedDuration={task.duration_minutes ?? undefined}
-                  onSelectDuration={(minutes) =>
-                    handleQuickDurationUpdate(minutes)
-                  }
-                  onClearDuration={() => handleQuickDurationUpdate(undefined)}
-                />
-              </div>
-              <div
-                onClick={(e) => e.stopPropagation()}
+                <Copy className="h-4 w-4" />
+                <span className="sr-only">Copy task content</span>
+              </Button>
+              {/* Only show edit button when task click behavior is set to complete */}
+              {taskClickBehavior === "complete" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleEdit}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="text-muted-foreground hover:text-foreground p-2"
+                >
+                  <Edit className="h-4 w-4" />
+                  <span className="sr-only">Edit</span>
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onDeleteTask(task.id)}
                 onPointerDown={(e) => e.stopPropagation()}
+                className="text-destructive hover:text-destructive/80 p-2"
               >
-                <PriorityPresetPicker
-                  disabled={isUpdating}
-                  impact={task.impact ?? undefined}
-                  urgency={task.urgency ?? undefined}
-                  onSelectPriority={handleQuickPriorityUpdate}
-                  onClearPriority={() =>
-                    handleQuickPriorityUpdate(undefined, undefined)
-                  }
-                />
-              </div>
+                <Trash2 className="h-4 w-4" />
+                <span className="sr-only">Delete</span>
+              </Button>
+            </div>
+
+            <div className="[@media(hover:hover)]:[@container(min-width:36rem)]:hidden">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -737,209 +806,6 @@ export default function TaskListItem({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
-
-            {/* Desktop: All buttons visible */}
-            <div className="hidden md:flex items-center space-x-1">
-              {isBlocked && (
-                <span className="ml-2 text-xs text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1">
-                  <Shield className="h-3 w-3" />
-                  Blocked
-                  {blockingTask
-                    ? ` by "${blockingTask.content.substring(0, 15)}${blockingTask.content.length > 15 ? "..." : ""}"`
-                    : ""}
-                </span>
-              )}
-              {isUnblocked && (
-                <span className="ml-2 text-xs text-green-800 dark:text-green-200 bg-green-100 dark:bg-green-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1">
-                  <Shield className="h-3 w-3" />
-                  Unblocked
-                  {blockingTask
-                    ? ` (was blocked by "${blockingTask.content.substring(0, 12)}${blockingTask.content.length > 12 ? "..." : ""}")`
-                    : ""}
-                </span>
-              )}
-              {isBlocking && (
-                <TooltipProvider>
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <span className="ml-2 text-xs text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-2 py-[2px] rounded-sm flex items-center gap-1">
-                        <Lock className="h-3 w-3" />
-                        Blocks {blockedTasks.length} task
-                        {blockedTasks.length === 1 ? "" : "s"}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipPrimitive.Portal>
-                      <TooltipContent
-                        side="bottom"
-                        className="max-w-xs !bg-white dark:!bg-slate-950 border"
-                        style={{ zIndex: 999999 }}
-                      >
-                        <div className="space-y-1">
-                          <div className="font-medium">Blocked tasks:</div>
-                          {blockedTasks.map((blockedTask) => (
-                            <div key={blockedTask.id} className="text-sm">
-                              • {blockedTask.content}
-                            </div>
-                          ))}
-                        </div>
-                      </TooltipContent>
-                    </TooltipPrimitive.Portal>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-              {showProjectName && projectName && (
-                <span
-                  className="ml-2 text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 border"
-                  style={{
-                    borderColor: projectColor || "#6b7280",
-                    color: projectColor || "#6b7280",
-                  }}
-                >
-                  <div
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: projectColor || "#6b7280" }}
-                  />
-                  {projectName}
-                </span>
-              )}
-              {task.duration_minutes && (
-                <span className="ml-2 text-xs text-background bg-muted-foreground px-2 py-[2px] rounded-sm flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {formatDuration(task.duration_minutes)}
-                </span>
-              )}
-              {(() => {
-                // Use actual impact and urgency values from task
-                const priority = calculatePriority(task.impact, task.urgency);
-                const priorityText = getPriorityDisplayText(priority);
-                const urgencyForColor = task.urgency || task.impact || 0;
-
-                if (priorityText && priority) {
-                  return (
-                    <span
-                      className={`ml-2 text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 ${getUrgencyColorClass(urgencyForColor)}`}
-                    >
-                      <Zap className="h-3 w-3" />
-                      {priorityText}
-                    </span>
-                  );
-                }
-                return null;
-              })()}
-              {task.due_date && (
-                <span
-                  className={`ml-2 text-xs px-2 py-[2px] rounded-sm flex items-center gap-1 ${getDueDateColorClass(new Date(task.due_date))}`}
-                >
-                  <Calendar className="h-3 w-3" />
-                  {formatDueDate(new Date(task.due_date), t, dateLocale)}
-                </span>
-              )}
-            </div>
-
-            {/* Desktop: Action buttons */}
-            <div className="hidden md:flex items-center space-x-1">
-              <div
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <DurationPresetPicker
-                  disabled={isUpdating}
-                  selectedDuration={task.duration_minutes ?? undefined}
-                  onSelectDuration={(minutes) =>
-                    handleQuickDurationUpdate(minutes)
-                  }
-                  onClearDuration={() => handleQuickDurationUpdate(undefined)}
-                />
-              </div>
-              <div
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <PriorityPresetPicker
-                  disabled={isUpdating}
-                  impact={task.impact ?? undefined}
-                  urgency={task.urgency ?? undefined}
-                  onSelectPriority={handleQuickPriorityUpdate}
-                  onClearPriority={() =>
-                    handleQuickPriorityUpdate(undefined, undefined)
-                  }
-                />
-              </div>
-              {onScheduleTask && !isScheduled && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onScheduleTask(task.id)}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className="text-muted-foreground hover:text-foreground p-2"
-                  title="Schedule to next free slot"
-                >
-                  <Calendar className="h-4 w-4" />
-                  <span className="sr-only">Schedule to calendar</span>
-                </Button>
-              )}
-              {isScheduled && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className="text-green-600 p-2 cursor-default opacity-100"
-                  title="Task is scheduled"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  <span className="sr-only">Task is scheduled</span>
-                </Button>
-              )}
-              {onToggleMyDay && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onToggleMyDay(task.id)}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className={`p-2 ${task.my_day ? "text-amber-500 hover:text-amber-600" : "text-muted-foreground hover:text-foreground"}`}
-                  title={task.my_day ? "Remove from My Day" : "Add to My Day"}
-                >
-                  <Sun className="h-4 w-4" />
-                  <span className="sr-only">
-                    {task.my_day ? "Remove from My Day" : "Add to My Day"}
-                  </span>
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleCopy}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="text-muted-foreground hover:text-foreground p-2"
-              >
-                <Copy className="h-4 w-4" />
-                <span className="sr-only">Copy task content</span>
-              </Button>
-              {/* Only show edit button when task click behavior is set to complete */}
-              {taskClickBehavior === "complete" && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleEdit}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className="text-muted-foreground hover:text-foreground p-2"
-                >
-                  <Edit className="h-4 w-4" />
-                  <span className="sr-only">Edit</span>
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onDeleteTask(task.id)}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="text-destructive hover:text-destructive/80 p-2"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span className="sr-only">Delete</span>
-              </Button>
             </div>
           </div>
         </div>

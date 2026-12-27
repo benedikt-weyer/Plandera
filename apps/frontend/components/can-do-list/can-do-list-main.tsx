@@ -208,7 +208,8 @@ export default function CanDoListMain({
 
       const rect = container.getBoundingClientRect();
       const nextWidth = event.clientX - rect.left;
-      const maxWidth = Math.min(520, rect.width * 0.5);
+      // The bar itself is never wider than 40% (max-w), so the tasks keep some room.
+      const maxWidth = Math.min(520, rect.width * 0.4);
       const clampedWidth = Math.max(220, Math.min(maxWidth, nextWidth));
       setProjectSidebarWidth(Math.round(clampedWidth));
     };
@@ -984,7 +985,7 @@ export default function CanDoListMain({
           {/* Desktop Layout */}
           <div className="hidden md:flex w-full h-full" ref={desktopLayoutRef}>
             <div
-              className="h-full shrink-0 relative"
+              className="h-full shrink-0 relative max-w-[40%]"
               style={{ width: `${projectSidebarWidth}px` }}
             >
               <ProjectSidebarDynamic
