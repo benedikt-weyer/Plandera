@@ -179,6 +179,14 @@ code (`POST /api/auth/handover`, `POST /api/auth/handover/redeem`, table `sessio
 seals the crypt key with a fresh AES-GCM key that only travels in the URL fragment
 (`utils/auth/handover.ts`, mirrored in plandera-webpage `src/lib/handover.ts`), so no server can read it.
 
+### Deleting an account and exporting
+
+`DELETE /api/auth/account` deletes the account with all its data. The app's settings call it directly only when
+no account pages are configured (self-hosting); otherwise they open plandera-webpage's
+`/profile?section=delete-account`, whose `DELETE /api/account` ends the Stripe subscriptions first. The encrypted
+export (`app/settings/api.ts`) holds the raw records and their wrapped DEKs, so it only opens with the same
+account and password; format "1.0" files from before that held readable records and are still imported.
+
 ### Plans and read-only mode
 
 With `REQUIRE_PLAN=true` (set only in the managed deployment's `k8s/*/backend.yaml`; unset locally and for

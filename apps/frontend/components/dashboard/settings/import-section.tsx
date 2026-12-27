@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useError } from '@/utils/context/ErrorContext';
 import { useTranslation } from '@/utils/context/LanguageContext';
-import { importUserData, importDecryptedUserData, type ExportedData, type DecryptedExportData } from '@/app/settings/api';
+import { importUserData, importDecryptedUserData, isDecryptedExport, isImportableRecord, type ExportedData, type DecryptedExportData } from '@/app/settings/api';
 import { decryptBlobWithPassword, type PasswordProtectedBlob } from '@/utils/cryptography/encryption';
 import { Upload, Eye, AlertTriangle, CheckCircle, Lock, Unlock, FileText } from 'lucide-react';
 // Remove unused import
@@ -57,9 +57,7 @@ export function ImportSection({}: ImportSectionProps) {
             isDecrypted = parsed.original_format === 'decrypted';
           } else {
             // For non-password protected data, check if it's decrypted format
-            isDecrypted = parsed.data && parsed.data.tasks && 
-              Array.isArray(parsed.data.tasks) && parsed.data.tasks.length > 0 && 
-              typeof parsed.data.tasks[0].content === 'string'; // Decrypted tasks have direct content field
+            isDecrypted = isDecryptedExport(parsed);
           }
           
           setIsPasswordProtected(isPasswordProtected);
@@ -109,13 +107,7 @@ export function ImportSection({}: ImportSectionProps) {
     try {
       const parsed = JSON.parse(rawData);
       
-      // Validate it's a decrypted format
-      if (parsed.data && parsed.data.tasks && Array.isArray(parsed.data.tasks) && 
-          parsed.data.tasks.length > 0 && typeof parsed.data.tasks[0].content === 'string') {
-        return parsed as DecryptedExportData;
-      }
-      
-      return null;
+      return isDecryptedExport(parsed) ? parsed : null;
     } catch (error) {
       console.error('Failed to parse decrypted data:', error);
       return null;
@@ -188,7 +180,7 @@ export function ImportSection({}: ImportSectionProps) {
         }
       } else {
         // Check if encrypted tasks have required fields
-        const invalidTasks = tasks.filter((task: any) => !task.encrypted_data || !task.iv || !task.salt);
+        const invalidTasks = tasks.filter((task: any) => !isImportableRecord(task));
         if (invalidTasks.length > 0) {
           errors.push(`${invalidTasks.length} tasks are missing required encryption fields`);
         }
@@ -212,7 +204,7 @@ export function ImportSection({}: ImportSectionProps) {
         }
       } else {
         // Check if encrypted projects have required fields
-        const invalidProjects = projects.filter((project: any) => !project.encrypted_data || !project.iv || !project.salt);
+        const invalidProjects = projects.filter((project: any) => !isImportableRecord(project));
         if (invalidProjects.length > 0) {
           errors.push(`${invalidProjects.length} projects are missing required encryption fields`);
         }
@@ -236,7 +228,7 @@ export function ImportSection({}: ImportSectionProps) {
         }
       } else {
         // Check if encrypted calendars have required fields
-        const invalidCalendars = calendars.filter((calendar: any) => !calendar.encrypted_data || !calendar.iv || !calendar.salt);
+        const invalidCalendars = calendars.filter((calendar: any) => !isImportableRecord(calendar));
         if (invalidCalendars.length > 0) {
           errors.push(`${invalidCalendars.length} calendars are missing required encryption fields`);
         }
@@ -254,7 +246,7 @@ export function ImportSection({}: ImportSectionProps) {
         }
       } else {
         // Check if encrypted events have required fields
-        const invalidEvents = calendarEvents.filter((event: any) => !event.encrypted_data || !event.iv || !event.salt);
+        const invalidEvents = calendarEvents.filter((event: any) => !isImportableRecord(event));
         if (invalidEvents.length > 0) {
           errors.push(`${invalidEvents.length} calendar events are missing required encryption fields`);
         }
@@ -297,21 +289,7 @@ export function ImportSection({}: ImportSectionProps) {
         // Handle password-protected data (could be originally encrypted or decrypted)
         parsedData = await decryptImportData(importData, password);
         if (parsedData) {
-          // Check if the decrypted data is in decrypted format
-          const dataObj = parsedData.data as any;
-          // Check for decrypted format (has 'tasks' field with string content)
-          if (dataObj.tasks && Array.isArray(dataObj.tasks) && 
-              dataObj.tasks.length > 0 && typeof dataObj.tasks[0].content === 'string') {
-            isDecrypted = true;
-          }
-          // Check for encrypted format (has 'can_do_list' field with encrypted content)
-          else if (dataObj.can_do_list && Array.isArray(dataObj.can_do_list) && 
-                   dataObj.can_do_list.length > 0 && typeof dataObj.can_do_list[0].content === 'string' &&
-                   dataObj.can_do_list[0].content.includes('encrypted:')) {
-            isDecrypted = false;
-          } else {
-            isDecrypted = false; // Default to encrypted format
-          }
+          isDecrypted = isDecryptedExport(parsedData);
         }
       } else if (isDecryptedFormat) {
         // Handle plain decrypted data
@@ -348,10 +326,11 @@ export function ImportSection({}: ImportSectionProps) {
     try {
       console.log('Starting import process...');
       
+      let skipped = 0;
       if (preview.isDecrypted) {
         await importDecryptedUserData(preview.data as DecryptedExportData);
       } else {
-        await importUserData(preview.data as ExportedData);
+        skipped = await importUserData(preview.data as ExportedData);
       }
       
       setError(''); // Clear any previous errors
@@ -366,7 +345,10 @@ export function ImportSection({}: ImportSectionProps) {
         summary: `${tasksCount} tasks, ${dataObj.projects.length} projects, ${dataObj.calendars.length} calendars, ${calendarEventsCount} events`
       });
       
-      alert(t('settings.importCompleted', { summary }));
+      alert([
+        t('settings.importCompleted', { summary }),
+        ...(skipped > 0 ? [t('settings.entriesSkipped', { count: String(skipped) })] : []),
+      ].join('\n\n'));
       
       // Reset form
       setImportData('');

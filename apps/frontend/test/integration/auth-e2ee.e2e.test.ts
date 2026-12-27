@@ -504,4 +504,21 @@ run('auth and E2EE against a live backend', () => {
     expect((await api('/api/calendar-events', { token: apiUserToken })).status).toBe(401);
     expect(socket.isClosed()).toBe(true);
   });
+
+  it('deletes an account with its data and signs out', async () => {
+    const saved = new Map(store);
+    store.clear();
+    const doomed = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+    const target = `doomed-${Date.now()}-${Math.random().toString(16).slice(2)}@example.com`;
+    expect((await doomed.auth.signUp({ email: target, password: 'a password to forget' })).error).toBeNull();
+    const token = store.get('auth_token')!;
+
+    expect(await doomed.auth.deleteAccount()).toEqual({ error: null });
+    expect(store.get('auth_token')).toBeUndefined();
+    expect((await api('/api/auth/me', { token })).status).toBe(401);
+    expect((await doomed.auth.signIn({ email: target, password: 'a password to forget' })).error).toBeTruthy();
+
+    store.clear();
+    saved.forEach((value, key) => store.set(key, value));
+  }, 60_000);
 });

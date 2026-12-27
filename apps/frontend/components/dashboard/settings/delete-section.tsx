@@ -9,6 +9,7 @@ import { useTranslation } from '@/utils/context/LanguageContext';
 import { clearAllUserData } from '@/app/settings/api';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Trash2, AlertTriangle } from 'lucide-react';
+import { DeleteAccountSection } from './delete-account-section';
 
 export function DeleteSection() {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -68,8 +69,6 @@ export function DeleteSection() {
               <li>• {t('settings.deleteAllTasks')}</li>
               <li>• {t('settings.deleteAllProjects')}</li>
               <li>• {t('settings.deleteAllCalendars')}</li>
-              <li>• {t('settings.deleteAllProfile')}</li>
-              <li>• {t('settings.deleteAllSettings')}</li>
             </ul>
             <p className="text-sm text-red-700 font-medium">
               {t('settings.deleteIrreversible')}
@@ -126,6 +125,8 @@ export function DeleteSection() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
+
+      <DeleteAccountSection />
 
       {/* Additional warnings */}
       <div className="space-y-3 text-sm text-muted-foreground">

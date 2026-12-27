@@ -247,21 +247,24 @@ settings:
   deleteAllTasks: All your tasks and to-do items
   deleteAllProjects: All your projects and project organization
   deleteAllCalendars: All your calendars and calendar events
-  deleteAllProfile: Your user profile data
-  deleteAllSettings: All associated settings and preferences
   deleteIrreversible: This action is irreversible. Consider exporting your data first.
   deleteAllMyData: Delete All My Data
   confirmDataDeletion: Confirm Data Deletion
-  confirmDeletionMessage: You are about to permanently delete all your data from Plandera. This includes all tasks, projects, calendars, events, and profile information.
+  confirmDeletionMessage: You are about to permanently delete all your data from Plandera. This includes all tasks, projects, calendars and events.
   cannotBeUndone: This action cannot be undone!
   typeToConfirm: "Type {text} to confirm:"
   confirmationRequired: DELETE ALL MY DATA
   deleting: Deleting...
   deleteTip: "Tip: Before deleting, consider using the Export feature to backup your data."
-  deleteNote: "Note: Your user account will remain active, but all application data will be removed."
+  deleteNote: "Note: Deleting all data keeps your user account and your settings. Deleting the account removes everything."
   dataDeletedSuccess: All your data has been deleted successfully. You will be redirected to the dashboard.
   failedToDelete: Failed to delete data
   pleaseTypeConfirmation: Please type the exact confirmation text
+  deleteAccount: Delete Account
+  deleteAccountDesc: Deletes your account with all calendars, events, tasks, projects and settings.
+  deleteAccountOnAccountPages: This opens your account page, where a running subscription ends with the account.
+  deleteAccountOpen: Open Account Page
+  failedToDeleteAccount: Your account could not be deleted. Please try again.
 
   # Export section
   exportYourData: Export Your Data
@@ -270,7 +273,7 @@ settings:
   dataFormat: Data Format
   encryptedFormat: Encrypted Format (Original Database Format)
   decryptedFormat: Decrypted Format (Human Readable)
-  encryptedFormatDesc: Export your data with the original encryption intact. Requires your encryption key to decrypt later.
+  encryptedFormatDesc: Export your data as the server stores it. Only this account can open the file, and only until you change your password.
   decryptedFormatDesc: Export your data as human-readable, unencrypted JSON. Perfect for backup or migration to other systems.
   addPasswordProtection: Add Password Protection
   passwordProtectionDesc: Encrypt your export with an additional password for extra security during transport or storage.
@@ -293,6 +296,7 @@ settings:
   pleaseEnterPassword: Please enter a password for encryption
   failedToExportData: "Failed to export {format} data"
   tasksSummary: "{tasks} tasks, {projects} projects, {calendars} calendars, {events} calendar events"
+  entriesSkipped: "{count} entries could not be decrypted and are missing."
 
   # Import section
   importYourData: Import Your Data

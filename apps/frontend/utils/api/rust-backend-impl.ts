@@ -728,6 +728,15 @@ class RustBackendImpl implements BackendInterface {
       return { error: null };
     },
 
+    deleteAccount: async (): Promise<{ error: string | null }> => {
+      try {
+        await this.makeRequest('/api/auth/account', { method: 'DELETE' });
+      } catch (error) {
+        return { error: error instanceof Error ? error.message : 'Deleting the account failed' };
+      }
+      return this.auth.signOut();
+    },
+
     getSession: async (): Promise<{ data: { session: AuthSession | null }, error: string | null }> => {
       if (!this.authToken) {
         return { data: { session: null }, error: null };

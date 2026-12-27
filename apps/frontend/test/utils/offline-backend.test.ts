@@ -122,6 +122,10 @@ class FakeRemote {
     return {
       auth: {
         signOut: async () => ({ error: null }),
+        deleteAccount: async () => {
+          this.calls.push('auth.deleteAccount');
+          return { error: this.online ? null : "Can't reach the server." };
+        },
       } as unknown as BackendInterface['auth'],
       canDoList: this.resource('can_do_list'),
       projects: this.resource('projects'),
@@ -304,6 +308,28 @@ describe('OfflineBackendImpl', () => {
     remote.online = true;
     await backend.sync();
     expect(remote.settings).toMatchObject({ ciphertext_hex: 'settings' });
+  });
+
+  it('clears the local copy when the account is deleted, without syncing first', async () => {
+    const { remote, backend } = setup();
+    remote.online = false;
+    await backend.canDoList.create(payload('queued') as any);
+    remote.online = true;
+    remote.calls = [];
+
+    expect(await backend.auth.deleteAccount!()).toEqual({ error: null });
+    expect(remote.calls).toEqual(['auth.deleteAccount']);
+    remote.online = false;
+    expect((await backend.canDoList.getAll()).data).toEqual([]);
+  });
+
+  it('keeps the local copy when deleting the account fails', async () => {
+    const { remote, backend } = setup();
+    remote.online = false;
+    await backend.canDoList.create(payload('kept') as any);
+
+    expect((await backend.auth.deleteAccount!()).error).toBeTruthy();
+    expect((await backend.canDoList.getAll()).data).toHaveLength(1);
   });
 
   it('starts from an empty local copy when a different account signs in', async () => {

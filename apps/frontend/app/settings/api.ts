@@ -18,18 +18,34 @@ import {
   UserSettingsEncrypted
 } from '@/utils/api/types';
 
+/**
+ * The encrypted export: every record as the server stores it, with its key
+ * wrapped for the account. Only the same account with the same password can
+ * open it. Version "1.0" files hold readable records instead, because of a
+ * fault in the exporter; decryptExportedData still reads them.
+ */
 export interface ExportedData {
   version: string;
   timestamp: string;
   userId: string;
   data: {
-    can_do_list: CanDoItemDecrypted[];
-    projects: ProjectDecrypted[];
-    calendars: CalendarDecrypted[];
-    calendar_events: CalendarEventDecrypted[];
+    can_do_list: CanDoItemEncrypted[];
+    projects: ProjectEncrypted[];
+    calendars: CalendarEncrypted[];
+    calendar_events: CalendarEventEncrypted[];
     countdowns: CountdownEncrypted[];
     user_settings?: UserSettingsEncrypted;
   };
+}
+
+/** Whether a parsed file is the readable format (DecryptedExportData). */
+export function isDecryptedExport(file: ExportedData | DecryptedExportData): file is DecryptedExportData {
+  return Array.isArray((file as DecryptedExportData).data?.tasks);
+}
+
+/** Whether a record of an ExportedData file has everything needed to read it. */
+export function isImportableRecord(record: any): boolean {
+  return record.ciphertext_hex ? !!record.wrapped_dek : [record.content, record.name, record.title].some(Boolean);
 }
 
 // Domain-specific extensions for export/import
@@ -94,6 +110,8 @@ export interface DecryptedExportData {
     userSettings?: UserSettingsDecrypted;
     profile?: any;
   };
+  /** Records that could not be decrypted and are missing from `data`. */
+  skipped?: number;
 }
 
 // Decrypt a raw (ciphertext) export into plaintext form, mirroring the fields each
@@ -106,12 +124,18 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
 
   // Records are bound to their table and id (see decryptRecord); the
   // settings record's id is the owner's user id.
+  let skipped = 0;
   const decryptItem = async (item: any, table: string, id: string = item.id): Promise<any | null> => {
-    if (!item.wrapped_dek) return null;
+    // A readable record of a version "1.0" file (see ExportedData).
+    if (!('ciphertext_hex' in item)) return item;
     try {
+      if (!item.wrapped_dek) {
+        throw new Error('No key for this record.');
+      }
       return await decryptRecord(item, item.wrapped_dek, cryptKey, { table, id });
     } catch (error) {
-      console.error('Failed to decrypt item:', error);
+      console.error(`Failed to decrypt a ${table} record:`, error);
+      skipped += 1;
       return null;
     }
   };
@@ -156,8 +180,8 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
         description: decrypted.description,
         color: decrypted.color,
         parentId: project.parent_id,
-        order: project.display_order ?? 0,
-        isCollapsed: project.is_collapsed ?? false,
+        order: project.display_order ?? decrypted.order ?? 0,
+        isCollapsed: project.is_collapsed ?? decrypted.collapsed ?? false,
         createdAt: project.created_at,
         updatedAt: project.updated_at,
         user_id: project.user_id,
@@ -246,7 +270,7 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
     })))
     .filter((countdown): countdown is NonNullable<typeof countdown> => countdown !== null);
 
-  const userSettings: UserSettingsDecrypted | undefined = rawData.data.user_settings?.ciphertext_hex
+  const userSettings: UserSettingsDecrypted | undefined = rawData.data.user_settings
     ? (await decryptItem(rawData.data.user_settings, 'user_settings', rawData.userId)) || undefined
     : undefined;
 
@@ -263,15 +287,15 @@ export async function decryptExportedData(rawData: ExportedData): Promise<Decryp
       userSettings,
       profile: undefined,
     },
+    ...(skipped > 0 ? { skipped } : {}),
   };
 }
 
-// Export all user data
+// Export all user data, still encrypted (see ExportedData)
 export async function exportUserData(): Promise<ExportedData> {
   try {
     const rawBackend = getBackend();
-    const decryptedBackend = getDecryptedBackend();
-    
+
     // Use the backend's data management export method if available
     if (rawBackend.dataManagement?.exportUserData) {
       return await rawBackend.dataManagement.exportUserData();
@@ -283,18 +307,25 @@ export async function exportUserData(): Promise<ExportedData> {
       throw new Error('User not authenticated');
     }
 
-    // Fetch all user data using decrypted backend
+    // The raw backend: it returns the records as the server stores them.
     const [canDoListResult, projectsResult, calendarsResult, calendarEventsResult, countdownsResult, userSettingsResult] = await Promise.all([
-      decryptedBackend.canDoList.getAll(),
-      decryptedBackend.projects.getAll({ all: true }), // Get all projects including children
-      decryptedBackend.calendars.getAll(),
-      decryptedBackend.calendarEvents.getAll(),
-      decryptedBackend.countdowns.getAll(),
-      decryptedBackend.userSettings.get(),
+      rawBackend.canDoList.getAll(),
+      rawBackend.projects.getAll({ all: true }), // Get all projects including children
+      rawBackend.calendars.getAll(),
+      rawBackend.calendarEvents.getAll(),
+      rawBackend.countdowns.getAll(),
+      rawBackend.userSettings.get(),
     ]);
 
+    // Never write a file that silently lacks a part of the data.
+    const failed = [canDoListResult, projectsResult, calendarsResult, calendarEventsResult, countdownsResult, userSettingsResult]
+      .find((result) => result.error);
+    if (failed) {
+      throw new Error(failed.error!);
+    }
+
     return {
-      version: '1.0',
+      version: '1.0.0',
       timestamp: new Date().toISOString(),
       userId: user.id,
       data: {
@@ -302,8 +333,9 @@ export async function exportUserData(): Promise<ExportedData> {
         projects: projectsResult.data || [],
         calendars: calendarsResult.data || [],
         calendar_events: calendarEventsResult.data || [],
-        countdowns: (countdownsResult.data || []) as any,
-        user_settings: userSettingsResult.data as any,
+        countdowns: countdownsResult.data || [],
+        // Without saved settings the server answers with an empty record.
+        user_settings: userSettingsResult.data?.ciphertext_hex ? userSettingsResult.data : undefined,
       },
     };
   } catch (error) {
@@ -313,9 +345,17 @@ export async function exportUserData(): Promise<ExportedData> {
 }
 
 // Import (encrypted-format) user data: decrypt it with the current session's key, then
-// run it through the same ID-remapping importer as the decrypted format.
-export async function importUserData(data: ExportedData): Promise<void> {
-  return importDecryptedUserData(await decryptExportedData(data));
+// run it through the same ID-remapping importer as the decrypted format. Returns how many
+// records could not be decrypted; if that is all of them, nothing is imported.
+export async function importUserData(data: ExportedData): Promise<number> {
+  const decrypted = await decryptExportedData(data);
+  const { tasks, projects, calendars, calendarEvents, countdowns } = decrypted.data;
+  const readable = tasks.length + projects.length + calendars.length + calendarEvents.length + countdowns.length;
+  if (decrypted.skipped && readable === 0) {
+    throw new Error('This file belongs to another account or was made before you changed your password.');
+  }
+  await importDecryptedUserData(decrypted);
+  return decrypted.skipped ?? 0;
 }
 
 // Clear all user data
@@ -524,6 +564,18 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   const backend = getBackend();
   const { error } = await backend.auth.updatePassword({ currentPassword, password: newPassword });
+  if (error) {
+    throw new Error(error);
+  }
+}
+
+/** Deletes the account with all its data and signs out. */
+export async function deleteAccount(): Promise<void> {
+  const backend = getBackend();
+  if (!backend.auth.deleteAccount) {
+    throw new Error('Deleting the account is not supported by this backend');
+  }
+  const { error } = await backend.auth.deleteAccount();
   if (error) {
     throw new Error(error);
   }

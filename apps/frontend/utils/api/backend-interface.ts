@@ -70,6 +70,14 @@ export interface BackendInterface {
      * Update the current user's password
      */
     updatePassword(request: UpdatePasswordRequest): Promise<{ error: string | null }>;
+
+    /**
+     * Delete the account with all its data on the server, and sign out here.
+     * On the managed service the account pages do this, since they also have
+     * to end the subscription.
+     */
+    deleteAccount?(): Promise<{ error: string | null }>;
+
     /** Moves the account to the latest password settings, keeping the password (see RustBackendImpl). */
     upgradeKdf?(password: string): Promise<{ upgraded: boolean; error: string | null }>;
 

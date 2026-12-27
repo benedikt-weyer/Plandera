@@ -645,6 +645,18 @@ export class OfflineBackendImpl implements BackendInterface {
       await this.store.clear();
       return result;
     },
+    deleteAccount: async () => {
+      if (!this.remote.auth.deleteAccount) {
+        return { error: 'Deleting the account is not supported by this backend' };
+      }
+      const result = await this.remote.auth.deleteAccount();
+      if (!result.error) {
+        // Nothing left to sync to: queued changes go with the local copy.
+        this.ownerChecked = null;
+        await this.store.clear();
+      }
+      return result;
+    },
     getSession: () => this.remote.auth.getSession(),
     getUser: () => this.remote.auth.getUser(),
     updatePassword: async (request) => {

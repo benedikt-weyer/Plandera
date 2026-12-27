@@ -247,21 +247,24 @@ settings:
   deleteAllTasks: Todas sus tareas y elementos pendientes
   deleteAllProjects: Todos sus proyectos y organización de proyectos
   deleteAllCalendars: Todos sus calendarios y eventos de calendario
-  deleteAllProfile: Sus datos de perfil de usuario
-  deleteAllSettings: Todas las configuraciones y preferencias asociadas
   deleteIrreversible: Esta acción es irreversible. Considere exportar sus datos primero.
   deleteAllMyData: Eliminar Todos Mis Datos
   confirmDataDeletion: Confirmar Eliminación de Datos
-  confirmDeletionMessage: Está a punto de eliminar permanentemente todos sus datos de Plandera. Esto incluye todas las tareas, proyectos, calendarios, eventos e información de perfil.
+  confirmDeletionMessage: Está a punto de eliminar permanentemente todos sus datos de Plandera. Esto incluye todas las tareas, proyectos, calendarios y eventos.
   cannotBeUndone: ¡Esta acción no se puede deshacer!
   typeToConfirm: "Escriba {text} para confirmar:"
   confirmationRequired: DELETE ALL MY DATA
   deleting: Eliminando...
   deleteTip: "Consejo: Antes de eliminar, considere usar la función de Exportar para hacer una copia de seguridad de sus datos."
-  deleteNote: "Nota: Su cuenta de usuario permanecerá activa, pero todos los datos de la aplicación serán eliminados."
+  deleteNote: "Nota: Al eliminar todos los datos se conservan su cuenta de usuario y su configuración. Al eliminar la cuenta se borra todo."
   dataDeletedSuccess: Todos sus datos han sido eliminados correctamente. Será redirigido al panel de control.
   failedToDelete: Error al eliminar datos
   pleaseTypeConfirmation: Por favor, escriba el texto de confirmación exacto
+  deleteAccount: Eliminar Cuenta
+  deleteAccountDesc: Elimina su cuenta con todos los calendarios, eventos, tareas, proyectos y configuraciones.
+  deleteAccountOnAccountPages: Esto abre la página de su cuenta, donde una suscripción activa termina junto con la cuenta.
+  deleteAccountOpen: Abrir Página de la Cuenta
+  failedToDeleteAccount: No se pudo eliminar su cuenta. Inténtelo de nuevo.
 
   # Export section
   exportYourData: Exportar Sus Datos
@@ -270,7 +273,7 @@ settings:
   dataFormat: Formato de Datos
   encryptedFormat: Formato Cifrado (Formato Original de Base de Datos)
   decryptedFormat: Formato Descifrado (Legible por Humanos)
-  encryptedFormatDesc: Exporte sus datos con el cifrado original intacto. Requiere su clave de cifrado para descifrar más tarde.
+  encryptedFormatDesc: Exporte sus datos tal como los guarda el servidor. Solo esta cuenta puede abrir el archivo, y solo hasta que cambie su contraseña.
   decryptedFormatDesc: Exporte sus datos como JSON legible por humanos, sin cifrar. Perfecto para respaldo o migración a otros sistemas.
   addPasswordProtection: Agregar Protección con Contraseña
   passwordProtectionDesc: Cifre su exportación con una contraseña adicional para mayor seguridad durante el transporte o almacenamiento.
@@ -293,6 +296,7 @@ settings:
   pleaseEnterPassword: Por favor, ingrese una contraseña para el cifrado
   failedToExportData: "Error al exportar datos {format}"
   tasksSummary: "{tasks} tareas, {projects} proyectos, {calendars} calendarios, {events} eventos de calendario"
+  entriesSkipped: "{count} entradas no se pudieron descifrar y faltan."
 
   # Import section
   importYourData: Importar Sus Datos

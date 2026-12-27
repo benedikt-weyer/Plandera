@@ -43,16 +43,19 @@ export function ExportSection({}: ExportSectionProps) {
       // Determine what data to export based on format
       if (exportFormat === 'decrypted') {
         const decryptedData = await decryptExportedData(rawData);
+        if (decryptedData.skipped) {
+          setError(t('settings.entriesSkipped', { count: String(decryptedData.skipped) }));
+        }
         dataToExport = decryptedData;
         setDecryptedExportedData(decryptedData);
         setExportedData(null);
-        filename = 'streamline-scheduler-decrypted-export';
+        filename = 'plandera-decrypted-export';
         formatLabel = 'decrypted';
       } else {
         dataToExport = rawData;
         setExportedData(rawData);
         setDecryptedExportedData(null);
-        filename = 'streamline-scheduler-export';
+        filename = 'plandera-export';
         formatLabel = 'encrypted';
       }
 
