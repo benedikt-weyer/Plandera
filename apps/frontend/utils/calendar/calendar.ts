@@ -6,13 +6,8 @@ import {
   endOfMonth,
   endOfWeek,
   eachDayOfInterval,
-  addWeeks,
   isWithinInterval,
   isSameDay,
-  addDays,
-  addMonths,
-  addYears,
-  getDay,
   startOfMonth,
   startOfDay,
   startOfWeek,
@@ -24,6 +19,7 @@ import {
   RecurrencePattern,
 } from "./calendar-types";
 import { getRecurrencePattern } from "./eventDataProcessing";
+import { isExceptionDate, occurrences } from "./recurrence";
 
 // Generate time slots for the calendar (hourly intervals)
 export const generateTimeSlots = (startHour = 0, endHour = 24) => {
@@ -46,7 +42,7 @@ export const getDaysOfWeek = (currentWeek: Date, weekStartsOn: 0 | 1 = 1) => {
   });
 };
 
-const filterEventsForRange = (
+export const filterEventsForRange = (
   events: CalendarEvent[],
   rangeStart: Date,
   rangeEnd: Date,
@@ -62,7 +58,10 @@ const filterEventsForRange = (
       isWithinInterval(eventEndTime, { start: rangeStart, end: rangeEnd }) ||
       (eventStartTime < rangeStart && eventEndTime > rangeEnd);
 
-    if (originalEventInRange) {
+    if (
+      originalEventInRange &&
+      !(event.recurrence_rule && isExceptionDate(eventStartTime, event.recurrence_exception))
+    ) {
       allEventsForRange.push(event);
     }
 
@@ -128,7 +127,7 @@ export const generateRecurrenceInstancesInRange = (
 ): CalendarEvent[] => {
   const instances: CalendarEvent[] = [];
 
-  const { frequency, endDate, interval = 1, daysOfWeek } = recurrencePattern;
+  const { endDate } = recurrencePattern;
 
   // If the original event is after the range end, no need to continue
   const baseEventStartTime = new Date(baseEvent.start_time);
@@ -164,124 +163,28 @@ export const generateRecurrenceInstancesInRange = (
     return instances; // Return empty if dates are invalid or duration is non-positive
   }
 
-  // Define the maximum date we'll check for recurrences
-  // Extend the range to account for multi-day events that might start before rangeStart but end within range
-  const maxEventDurationDays = Math.ceil(eventDuration / (24 * 60 * 60 * 1000)); // Convert ms to days
-  const extendedRangeEnd = addDays(rangeEnd, maxEventDurationDays);
-  const latestDate = endDate
-    ? new Date(Math.min(extendedRangeEnd.getTime(), endDate.getTime()))
-    : extendedRangeEnd;
+  // An instance that starts before the range can still reach into it.
+  const from = new Date(rangeStart.getTime() - eventDuration);
 
-  // Generate instances based on frequency
-  let currentDate = new Date(baseEventStartTime);
-
-  if (!isValid(currentDate)) {
-    console.error(
-      "[generateRecurrenceInstancesInRange] Initial currentDate is invalid, derived from baseEvent.start_time:",
-      baseEvent.start_time,
-    );
-    return instances;
-  }
-
-  let iterationCount = 0;
-  const MAX_ITERATIONS = 1000; // Safety break for while loop
-
-  while (currentDate <= latestDate) {
-    iterationCount++;
-
-    if (iterationCount > MAX_ITERATIONS) {
-      console.error(
-        "[generateRecurrenceInstancesInRange] Exceeded MAX_ITERATIONS. Breaking loop. BaseEvent:",
-        JSON.stringify(baseEvent, null, 2),
-      );
+  for (const startTime of occurrences(baseEventStartTime, recurrencePattern, from)) {
+    if (startTime > rangeEnd) {
       break;
     }
-
-    const previousCurrentDate = new Date(currentDate); // Store before advancing
-
-    // Skip the original event occurrence
-    if (!isSameDay(currentDate, baseEventStartTime)) {
-      // Create the instance with same duration as original
-      const startTime = new Date(currentDate);
-      const endTime = new Date(startTime.getTime() + eventDuration);
-
-      if (!isValid(startTime) || !isValid(endTime)) {
-        console.error(
-          "[generateRecurrenceInstancesInRange] Invalid startTime or endTime for generated instance:",
-          JSON.stringify({
-            baseEventId: baseEvent.id,
-            currentLoopDate: currentDate,
-            instanceStartTime: startTime,
-            instanceEndTime: endTime,
-          }),
-        );
-        // Decide: skip this instance or stop? For now, skip.
-        continue;
-      }
-
-      // Check if this instance overlaps with the desired range (same logic as root events)
-      const instanceOverlapsRange =
-        isWithinInterval(startTime, { start: rangeStart, end: rangeEnd }) ||
-        isWithinInterval(endTime, { start: rangeStart, end: rangeEnd }) ||
-        (startTime < rangeStart && endTime > rangeEnd);
-
-      if (instanceOverlapsRange) {
-        // For weekly recurrences, check if this day of week should be included
-        const shouldInclude =
-          frequency !== RecurrenceFrequency.Weekly ||
-          !daysOfWeek ||
-          daysOfWeek.includes(getDay(currentDate));
-
-        if (shouldInclude) {
-          instances.push({
-            ...baseEvent,
-            id: `${baseEvent.id}-recurrence-${format(startTime, "yyyy-MM-dd")}`,
-            start_time: startTime.toISOString(),
-            end_time: endTime.toISOString(),
-          });
-        }
-      }
+    const endTime = new Date(startTime.getTime() + eventDuration);
+    if (
+      endTime < rangeStart ||
+      // The original event is not an instance; the callers add it themselves.
+      isSameDay(startTime, baseEventStartTime) ||
+      isExceptionDate(startTime, baseEvent.recurrence_exception)
+    ) {
+      continue;
     }
-
-    // Advance to next occurrence based on frequency and interval
-    switch (frequency) {
-      case RecurrenceFrequency.Daily:
-        currentDate = addDays(currentDate, interval);
-        break;
-      case RecurrenceFrequency.Weekly:
-        currentDate = addWeeks(currentDate, interval);
-        break;
-      case RecurrenceFrequency.BiWeekly:
-        currentDate = addWeeks(currentDate, 2 * interval);
-        break;
-      case RecurrenceFrequency.Monthly:
-        currentDate = addMonths(currentDate, interval);
-        break;
-      case RecurrenceFrequency.Yearly:
-        currentDate = addYears(currentDate, interval);
-        break;
-      default:
-        // Stop the loop for any unhandled frequencies
-        console.error(
-          "[generateRecurrenceInstancesInRange] Unhandled frequency in switch. BaseEvent:",
-          JSON.stringify(baseEvent, null, 2),
-        );
-        currentDate = new Date(latestDate.getTime() + 1);
-    }
-
-    if (currentDate <= previousCurrentDate) {
-      console.error(
-        "[generateRecurrenceInstancesInRange] currentDate did not advance. Breaking loop to prevent infinite loop. BaseEvent:",
-        JSON.stringify(baseEvent, null, 2),
-        {
-          previousCurrentDate: previousCurrentDate?.toISOString(),
-          currentDate: currentDate?.toISOString(),
-          interval,
-          frequency,
-        },
-      );
-      break;
-    }
+    instances.push({
+      ...baseEvent,
+      id: `${baseEvent.id}-recurrence-${format(startTime, "yyyy-MM-dd")}`,
+      start_time: startTime.toISOString(),
+      end_time: endTime.toISOString(),
+    });
   }
 
   return instances;

@@ -4,15 +4,26 @@ import { DecryptedBackendInterface } from '@/utils/api/decrypted-backend-interfa
 import { CalendarEvent } from '@/utils/calendar/calendar-types';
 import { CalendarEventDecrypted, CreateCalendarEventDecryptedRequest, UpdateCalendarEventDecryptedRequest } from '@/utils/api/types';
 import { sortEventsByStartTime, getRecurrencePattern } from '@/utils/calendar/eventDataProcessing';
-import { Calendar } from '@/utils/calendar/calendar-types';
-import { calculateNextOccurrence, calculatePreviousOccurrence } from '@/utils/calendar/recurrenceHelpers';
+import { Calendar, RecurrenceFrequency } from '@/utils/calendar/calendar-types';
+import {
+  nextOccurrence,
+  previousOccurrence,
+  serializeRecurrencePattern,
+  shiftRecurrencePattern,
+} from '@/utils/calendar/recurrence';
 import { getBaseEventId } from '@/utils/calendar/event-groups';
 import { 
+  addDays,
+  differenceInCalendarDays,
   subDays,
   isSameDay,
   isValid,
   endOfDay
 } from 'date-fns';
+
+/** Stored dates moved by whole days. */
+const shiftDates = (dates: string[] | undefined, days: number) =>
+  dates?.map((date) => addDays(new Date(date), days).toISOString());
 
 /**
  * Calendar Events Service - handles all calendar event operations using the decrypted backend
@@ -368,24 +379,19 @@ export class CalendarEventsService {
       return { success: false, error: 'Missing recurrence pattern' };
     }
 
-    const newEndOfOriginalEvent = calculatePreviousOccurrence(
+    const newEndOfOriginalEvent = previousOccurrence(
+      new Date(eventToDelete.start_time),
+      recurrencePattern,
       occurrenceStartTime,
-      recurrencePattern.frequency,
-      recurrencePattern.interval
+      eventToDelete.recurrence_exception
     );
 
-    if (!isValid(newEndOfOriginalEvent)) {
-      return { success: false, error: "Cannot process delete: date calculation error." };
-    }
-
-    const startTime = new Date(eventToDelete.start_time);
-    // If the calculated end date is before the original start date, 
-    // it means we're trying to delete the first occurrence
-    if (newEndOfOriginalEvent < startTime) {
+    // Nothing is left before it: this was the first occurrence
+    if (!newEndOfOriginalEvent) {
       // In this case, we should delete the entire original event instead of updating it
       try {
         await this.backend.calendarEvents.delete(eventToDelete.id);
-        return { success: true, newEndDate: newEndOfOriginalEvent, deletedOriginal: true };
+        return { success: true, deletedOriginal: true };
       } catch (error) {
         console.error('Failed to delete original event:', error);
         return { success: false, error: "Failed to delete original event in database." };
@@ -402,12 +408,7 @@ export class CalendarEventsService {
       start_time: eventToDelete.start_time, // Keep original start time
       end_time: eventToDelete.end_time,     // Keep original end time
       all_day: eventToDelete.all_day || false,
-      recurrence_rule: JSON.stringify({
-        frequency: recurrencePattern.frequency,
-        interval: recurrencePattern.interval,
-        end_date: endOfDay(newEndOfOriginalEvent).toISOString(),
-        days_of_week: recurrencePattern.daysOfWeek,
-      }),
+      recurrence_rule: serializeRecurrencePattern({ ...recurrencePattern, endDate: endOfDay(newEndOfOriginalEvent) }),
     };
     
     try {
@@ -432,19 +433,16 @@ export class CalendarEventsService {
       return { success: false, error: 'Missing recurrence pattern' };
     }
 
-    const nextOccurrenceStartTime = calculateNextOccurrence(
+    const nextOccurrenceStartTime = nextOccurrence(
+      new Date(eventToDelete.start_time),
+      recurrencePattern,
       occurrenceStartTime,
-      recurrencePattern.frequency,
-      recurrencePattern.interval
+      eventToDelete.recurrence_exception
     );
 
-    if (!isValid(nextOccurrenceStartTime)) {
-      return { success: false, error: "Cannot process delete: date calculation error for next occurrence." };
-    }
-
-    // If the next occurrence would be after the original end date, no new event needed
-    if (originalRecurrenceEndDate && isValid(originalRecurrenceEndDate) && nextOccurrenceStartTime > originalRecurrenceEndDate) {
-      return { success: true }; // No new event needed
+    // The series ends here, no new event needed
+    if (!nextOccurrenceStartTime) {
+      return { success: true };
     }
 
     // Use the original master event's duration and time, not the modified occurrence's time
@@ -481,12 +479,9 @@ export class CalendarEventsService {
       start_time: newSeriesStartTime.toISOString(),
       end_time: newSeriesEndTime.toISOString(),
       all_day: eventToDelete.all_day || false,
-      recurrence_rule: JSON.stringify({
-        frequency: recurrencePattern.frequency,
-        interval: recurrencePattern.interval,
-        end_date: originalRecurrenceEndDate ? originalRecurrenceEndDate.toISOString() : undefined,
-        days_of_week: recurrencePattern.daysOfWeek,
-      }),
+      recurrence_rule: serializeRecurrencePattern({ ...recurrencePattern, endDate: originalRecurrenceEndDate }),
+      recurrence_exception: eventToDelete.recurrence_exception,
+      import_uid: eventToDelete.import_uid,
     };
 
     try {
@@ -553,8 +548,6 @@ export class CalendarEventsService {
         return { success: false, error: updateResult.error ?? 'Failed to update original event' };
       }
 
-      const newEndOfOriginalEvent = updateResult.newEndDate!;
-
       // Create new recurring event starting from next occurrence
       const createResult = await this.createNewRecurringEvent(masterEvent, occurrenceStartTime, originalRecurrenceEndDate);
       if (!createResult.success) {
@@ -569,12 +562,9 @@ export class CalendarEventsService {
         updatedEventsList = allEvents.filter(e => e.id !== masterEvent.id);
       } else {
         // Otherwise, update it with the new recurrence rule end date
-        const updatedRecurrenceRule = recurrencePattern ? JSON.stringify({
-          frequency: recurrencePattern.frequency,
-          interval: recurrencePattern.interval,
-          end_date: endOfDay(newEndOfOriginalEvent).toISOString(),
-          days_of_week: recurrencePattern.daysOfWeek,
-        }) : masterEvent.recurrence_rule;
+        const updatedRecurrenceRule = recurrencePattern
+          ? serializeRecurrencePattern({ ...recurrencePattern, endDate: endOfDay(updateResult.newEndDate!) })
+          : masterEvent.recurrence_rule;
 
         const modifiedOriginalEvent: CalendarEvent = {
           ...masterEvent,
@@ -592,7 +582,6 @@ export class CalendarEventsService {
       if (createResult.newEvent) {
         const { record, data, startTime, endTime, originalRecurrenceEndDate: endDate } = createResult.newEvent;
         
-        const recurrenceRule = JSON.parse(data.recurrence_rule);
         const newLocalEvent: CalendarEvent = {
           id: record.id,
           title: data.title,
@@ -603,6 +592,7 @@ export class CalendarEventsService {
           start_time: startTime.toISOString(), 
           end_time: endTime.toISOString(),
           recurrence_rule: data.recurrence_rule,
+          recurrence_exception: data.recurrence_exception,
           created_at: record.created_at, 
           updated_at: record.updated_at || new Date().toISOString(),
         };
@@ -685,23 +675,13 @@ export class CalendarEventsService {
         start_time: masterStartTime.toISOString(),
         end_time: masterEndTime.toISOString(),
         all_day: masterEvent.all_day || false,
-        recurrence_rule: JSON.stringify({
-          frequency: recurrencePattern.frequency,
-          interval: recurrencePattern.interval,
-          end_date: endOfDay(newEndDate).toISOString(),
-          days_of_week: recurrencePattern.daysOfWeek,
-        }),
+        recurrence_rule: serializeRecurrencePattern({ ...recurrencePattern, endDate: endOfDay(newEndDate) }),
       };
       
       await this.backend.calendarEvents.update(eventData);
 
       // Create the updated recurrence rule that was saved to the database
-      const updatedRecurrenceRule = JSON.stringify({
-        frequency: recurrencePattern.frequency,
-        interval: recurrencePattern.interval,
-        end_date: endOfDay(newEndDate).toISOString(),
-        days_of_week: recurrencePattern.daysOfWeek,
-      });
+      const updatedRecurrenceRule = serializeRecurrencePattern({ ...recurrencePattern, endDate: endOfDay(newEndDate) });
 
       const updatedEvents = allEvents.map(e =>
         e.id === masterEventId
@@ -877,18 +857,13 @@ export class CalendarEventsService {
       const singleEventRecord = rawSingleEventRecord.data;
 
       // Update events list with all changes
-      let updatedEvents = allEvents.map(event => {
+      let updatedEvents = allEvents.filter(event => !(updateResult.deletedOriginal && event.id === masterEvent.id)).map(event => {
         if (event.id === masterEvent.id) {
           // Update original event with new recurrence rule that ends before the occurrence
           const newEndDate = updateResult.newEndDate;
           return {
             ...event,
-            recurrence_rule: JSON.stringify({
-              frequency: recurrencePattern!.frequency,
-              interval: recurrencePattern!.interval,
-              end_date: newEndDate ? endOfDay(newEndDate).toISOString() : undefined,
-              days_of_week: recurrencePattern!.daysOfWeek,
-            }),
+            recurrence_rule: serializeRecurrencePattern({ ...recurrencePattern!, endDate: newEndDate ? endOfDay(newEndDate) : undefined }),
             updated_at: new Date().toISOString()
           };
         }
@@ -927,6 +902,7 @@ export class CalendarEventsService {
           user_id: createResult.newEvent.record.user_id,
           all_day: masterEvent.all_day || false,
           recurrence_rule: createResult.newEvent.data.recurrence_rule,
+          recurrence_exception: createResult.newEvent.data.recurrence_exception,
           created_at: createResult.newEvent.record.created_at,
           updated_at: createResult.newEvent.record.updated_at || new Date().toISOString(),
           // Preserve group event properties from master
@@ -1076,16 +1052,8 @@ export class CalendarEventsService {
         return { success: false, error: 'Invalid date/time values provided' };
       }
 
-      // Calculate the date offset to apply to the recurrence end date
-      const originalOccurrenceDate = new Date(occurrenceStartTime);
-      const originalDateOnly = new Date(Date.UTC(originalOccurrenceDate.getUTCFullYear(), originalOccurrenceDate.getUTCMonth(), originalOccurrenceDate.getUTCDate()));
-      const newDateOnly = new Date(Date.UTC(newSeriesStartTime.getUTCFullYear(), newSeriesStartTime.getUTCMonth(), newSeriesStartTime.getUTCDate()));
-      const dateOffsetMs = newDateOnly.getTime() - originalDateOnly.getTime();
-
-      // Adjust the recurrence end date by the same offset
-      const adjustedRecurrenceEndDate = originalRecurrenceEndDate && dateOffsetMs !== 0
-        ? new Date(originalRecurrenceEndDate.getTime() + dateOffsetMs)
-        : originalRecurrenceEndDate;
+      // A series moved to another day takes its weekdays, exceptions and end with it
+      const dateOffsetDays = differenceInCalendarDays(newSeriesStartTime, occurrenceStartTime);
 
       const newRecurringEventData = {
         title: modifiedEventData.title ?? masterEvent.title,
@@ -1097,12 +1065,8 @@ export class CalendarEventsService {
         all_day: modifiedEventData.isAllDay ?? modifiedEventData.all_day ?? masterEvent.all_day ?? false,
         is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
         parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
-        recurrence_rule: JSON.stringify({
-          frequency: recurrencePattern!.frequency,
-          interval: recurrencePattern!.interval,
-          end_date: adjustedRecurrenceEndDate ? adjustedRecurrenceEndDate.toISOString() : undefined,
-          days_of_week: recurrencePattern!.daysOfWeek,
-        }),
+        recurrence_rule: serializeRecurrencePattern(shiftRecurrencePattern(recurrencePattern!, dateOffsetDays)),
+        recurrence_exception: shiftDates(masterEvent.recurrence_exception, dateOffsetDays),
       };
 
       const rawNewEventRecord = await this.backend.calendarEvents.create(newRecurringEventData);
@@ -1114,18 +1078,13 @@ export class CalendarEventsService {
       const newEventRecord = rawNewEventRecord.data;
 
       // Update events list with all changes
-      let updatedEvents = allEvents.map(event => {
+      let updatedEvents = allEvents.filter(event => !(updateResult.deletedOriginal && event.id === masterEvent.id)).map(event => {
         if (event.id === masterEvent.id) {
           // Update original event with new recurrence rule that ends before the occurrence
           const newEndDate = updateResult.newEndDate;
           return {
             ...event,
-            recurrence_rule: JSON.stringify({
-              frequency: recurrencePattern!.frequency,
-              interval: recurrencePattern!.interval,
-              end_date: newEndDate ? endOfDay(newEndDate).toISOString() : undefined,
-              days_of_week: recurrencePattern!.daysOfWeek,
-            }),
+            recurrence_rule: serializeRecurrencePattern({ ...recurrencePattern!, endDate: newEndDate ? endOfDay(newEndDate) : undefined }),
             updated_at: new Date().toISOString()
           };
         }
@@ -1144,6 +1103,7 @@ export class CalendarEventsService {
         user_id: newEventRecord.user_id,
         all_day: modifiedEventData.isAllDay ?? modifiedEventData.all_day ?? masterEvent.all_day ?? false,
         recurrence_rule: newRecurringEventData.recurrence_rule,
+        recurrence_exception: newRecurringEventData.recurrence_exception,
         created_at: newEventRecord.created_at,
         updated_at: newEventRecord.updated_at || new Date().toISOString(),
         // Preserve group event properties
@@ -1224,24 +1184,21 @@ export class CalendarEventsService {
       // Calculate the time difference to maintain event duration
       const timeDifference = newEndTime.getTime() - newStartTime.getTime();
       
-      // For drag operations, we need to detect if the user moved the event to a different day
-      // by comparing the original event's date (before drag) with the new date (using UTC to avoid timezone issues)
-      const originalDateOnly = new Date(Date.UTC(originalStartDate.getUTCFullYear(), originalStartDate.getUTCMonth(), originalStartDate.getUTCDate()));
-      const newDateOnly = new Date(Date.UTC(newStartTime.getUTCFullYear(), newStartTime.getUTCMonth(), newStartTime.getUTCDate()));
-      const dateOffsetMs = newDateOnly.getTime() - originalDateOnly.getTime();
+      // A drag to another day moves the whole series by that many days
+      const dateOffsetDays = differenceInCalendarDays(newStartTime, originalStartDate);
       
       // If this is a drag operation and the event was moved to a different day,
       // we need to update the master event's date accordingly
       let updatedStartTime: Date;
       let updatedEndTime: Date;
       
-      if (dateOffsetMs !== 0) {
+      if (dateOffsetDays !== 0) {
         // Event was moved to a different day - use the new date and time directly
         // but apply the date offset to the master event's original date with the new time
         const masterStartTime = new Date(masterEvent.start_time);
         
         // Use the new time from the drag operation, but apply it to the master event's date + offset
-        const newMasterDate = new Date(masterStartTime.getTime() + dateOffsetMs);
+        const newMasterDate = addDays(masterStartTime, dateOffsetDays);
         
         updatedStartTime = new Date(
           newMasterDate.getFullYear(),
@@ -1268,6 +1225,25 @@ export class CalendarEventsService {
         );
         updatedEndTime = new Date(updatedStartTime.getTime() + timeDifference);
       }
+
+      // Only what was changed in the form is replaced; the rest of the rule stays.
+      const newFrequency = modifiedEventData.recurrenceFrequency ?? recurrencePattern?.frequency ?? RecurrenceFrequency.None;
+      const keptPattern = recurrencePattern && newFrequency === recurrencePattern.frequency
+        ? shiftRecurrencePattern(recurrencePattern, dateOffsetDays)
+        : undefined;
+      const newRecurrenceRule = serializeRecurrencePattern({
+        ...keptPattern,
+        frequency: newFrequency,
+        interval: modifiedEventData.recurrenceInterval ?? recurrencePattern?.interval ?? 1,
+        endDate: 'recurrenceEndDate' in modifiedEventData
+          ? (modifiedEventData.recurrenceEndDate?.trim()
+              // The whole last day counts, in local time
+              ? new Date(`${modifiedEventData.recurrenceEndDate.trim().slice(0, 10)}T23:59:59.999`)
+              : undefined)
+          : recurrencePattern?.endDate && addDays(recurrencePattern.endDate, dateOffsetDays),
+      });
+      const newRecurrenceException = shiftDates(masterEvent.recurrence_exception, dateOffsetDays);
+
       const eventData = {
         id: masterEvent.id,
         title: modifiedEventData.title ?? masterEvent.title,
@@ -1279,18 +1255,8 @@ export class CalendarEventsService {
         all_day: modifiedEventData.isAllDay ?? modifiedEventData.all_day ?? masterEvent.all_day ?? false,
         is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
         parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
-        recurrence_rule: JSON.stringify({
-          frequency: modifiedEventData.recurrenceFrequency ?? recurrencePattern?.frequency ?? 'none',
-          end_date: 'recurrenceEndDate' in modifiedEventData
-            ? (modifiedEventData.recurrenceEndDate && modifiedEventData.recurrenceEndDate.trim() !== '' 
-                ? new Date(modifiedEventData.recurrenceEndDate).toISOString() 
-                : undefined)
-            : (recurrencePattern?.endDate 
-                ? new Date(recurrencePattern.endDate.getTime() + dateOffsetMs).toISOString()
-                : undefined),
-          interval: modifiedEventData.recurrenceInterval ?? recurrencePattern?.interval ?? 1,
-          days_of_week: recurrencePattern?.daysOfWeek
-        })
+        recurrence_rule: newRecurrenceRule,
+        ...(newRecurrenceException && { recurrence_exception: newRecurrenceException })
       };
 
       await this.backend.calendarEvents.update(eventData);
@@ -1308,18 +1274,8 @@ export class CalendarEventsService {
           all_day: modifiedEventData.isAllDay ?? modifiedEventData.all_day ?? masterEvent.all_day ?? false,
           is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
           parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
-          recurrence_rule: JSON.stringify({
-            frequency: modifiedEventData.recurrenceFrequency ?? recurrencePattern?.frequency ?? 'none',
-            end_date: 'recurrenceEndDate' in modifiedEventData
-              ? (modifiedEventData.recurrenceEndDate && modifiedEventData.recurrenceEndDate.trim() !== '' 
-                  ? new Date(modifiedEventData.recurrenceEndDate).toISOString() 
-                  : undefined)
-              : (recurrencePattern?.endDate 
-                  ? new Date(recurrencePattern.endDate.getTime() + dateOffsetMs).toISOString() 
-                  : undefined),
-            interval: modifiedEventData.recurrenceInterval ?? recurrencePattern?.interval ?? 1,
-            days_of_week: recurrencePattern?.daysOfWeek
-          }),
+          recurrence_rule: newRecurrenceRule,
+        ...(newRecurrenceException && { recurrence_exception: newRecurrenceException }),
           updated_at: new Date().toISOString()
         } : event
       );

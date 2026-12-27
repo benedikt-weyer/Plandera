@@ -5,6 +5,7 @@ import { CalendarService } from '@/services/calendar/calendar-service';
 import { DecryptedBackendInterface } from '@/utils/api/decrypted-backend-interface';
 import { generateRecurrenceInstancesInRange } from '@/utils/calendar/calendar';
 import { getRecurrencePattern } from '@/utils/calendar/eventDataProcessing';
+import { isExceptionDate } from '@/utils/calendar/recurrence';
 import { SchedulerCalendarService } from './scheduler-calendar-service';
 import { SchedulerEventService } from './scheduler-event-service';
 import { SchedulerICSService } from './scheduler-ics-service';
@@ -82,7 +83,7 @@ export class SchedulerPageService {
         // Add the original event if it falls on this day
         const eventStart = new Date(event.start_time);
         const eventEnd = new Date(event.end_time);
-        if (eventStart < dateEnd && eventEnd > dateStart) {
+        if (eventStart < dateEnd && eventEnd > dateStart && !isExceptionDate(eventStart, event.recurrence_exception)) {
           expandedEvents.push(event);
         }
         

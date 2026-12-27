@@ -127,6 +127,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       allowed_weekdays?: number[];
       allowed_time_start?: string;
       allowed_time_end?: string;
+      import_uid?: string;
     }>(encrypted, 'can_do_list');
 
     return {
@@ -194,6 +195,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       is_task_reservation_space?: boolean;
       parent_group_event_id?: string;
       task_id?: string;
+      import_uid?: string;
     }>(encrypted, 'calendar_events');
 
     return {
@@ -263,6 +265,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         allowed_weekdays: request.allowed_weekdays,
         allowed_time_start: request.allowed_time_start,
         allowed_time_end: request.allowed_time_end,
+        import_uid: request.import_uid,
       }, { table: 'can_do_list', id });
 
       const encryptedRequest: CreateCanDoItemRequest = {
@@ -314,6 +317,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           allowed_weekdays: 'allowed_weekdays' in request ? request.allowed_weekdays : currentData.allowed_weekdays,
           allowed_time_start: 'allowed_time_start' in request ? request.allowed_time_start : currentData.allowed_time_start,
           allowed_time_end: 'allowed_time_end' in request ? request.allowed_time_end : currentData.allowed_time_end,
+          import_uid: currentData.import_uid,
         }, { table: 'can_do_list', id: request.id });
       }
 
@@ -558,10 +562,12 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         all_day: request.all_day ?? false,
         calendar_id: request.calendar_id,
         recurrence_rule: request.recurrence_rule,
+        recurrence_exception: request.recurrence_exception,
         is_group_event: request.is_group_event,
         is_task_reservation_space: request.is_task_reservation_space,
         parent_group_event_id: request.parent_group_event_id,
         task_id: request.task_id,
+        import_uid: request.import_uid,
       }, { table: 'calendar_events', id });
 
       const encryptedRequest: CreateCalendarEventRequest = { id, ...encrypted };
@@ -608,6 +614,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
             : currentData.is_task_reservation_space,
           parent_group_event_id: 'parent_group_event_id' in request ? request.parent_group_event_id : currentData.parent_group_event_id,
           task_id: 'task_id' in request ? request.task_id : currentData.task_id,
+          import_uid: currentData.import_uid,
         }, { table: 'calendar_events', id: request.id });
       }
 

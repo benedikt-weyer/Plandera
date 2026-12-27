@@ -3,6 +3,7 @@
 import { Calendar, CalendarEvent } from '@/utils/calendar/calendar-types';
 import { CalendarEventsService } from '@/services/calendar-events/calendar-events-service';
 import { DecryptedBackendInterface } from '@/utils/api/decrypted-backend-interface';
+import { serializeRecurrencePattern } from '@/utils/calendar/recurrence';
 import { EventFormValues } from '@/components/calendar/calendar-event-dialog';
 
 /**
@@ -33,11 +34,12 @@ export class SchedulerEventService {
     // Build recurrence rule if recurrence is specified
     let recurrenceRule: string | undefined = undefined;
     if (values.recurrenceFrequency && values.recurrenceFrequency !== 'none') {
-      recurrenceRule = JSON.stringify({
+      recurrenceRule = serializeRecurrencePattern({
         frequency: values.recurrenceFrequency,
-        end_date: values.recurrenceEndDate ? new Date(values.recurrenceEndDate).toISOString() : undefined,
+        // The whole last day counts, in local time.
+        endDate: values.recurrenceEndDate ? new Date(`${values.recurrenceEndDate.slice(0, 10)}T23:59:59.999`) : undefined,
         interval: values.recurrenceInterval ?? 1,
-        days_of_week: values.daysOfWeek
+        daysOfWeek: values.daysOfWeek
       });
     }
     

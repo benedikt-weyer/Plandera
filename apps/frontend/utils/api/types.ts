@@ -136,6 +136,8 @@ export interface CanDoItemDecrypted {
   allowed_weekdays?: number[]; // 0 = Sunday ... 6 = Saturday (JS Date#getDay)
   allowed_time_start?: string; // "HH:mm" - earliest time of day the task can be done
   allowed_time_end?: string; // "HH:mm" - latest time of day the task can be done
+  /** Where an imported entry came from (its id in the other calendar), so a second import skips it. */
+  import_uid?: string;
 }
 
 /** Form-level grouping of a task's execution constraints. Empty array / empty string = unrestricted. */
@@ -189,6 +191,7 @@ export interface CreateCanDoItemDecryptedRequest {
   allowed_weekdays?: number[];
   allowed_time_start?: string;
   allowed_time_end?: string;
+  import_uid?: string;
 }
 
 export interface UpdateCanDoItemDecryptedRequest {
@@ -388,6 +391,8 @@ export interface CalendarEventDecrypted {
   is_task_reservation_space?: boolean;
   parent_group_event_id?: string;
   task_id?: string; // Link to a can-do list task
+  /** Where an imported entry came from (its id in the other calendar), so a second import skips it. */
+  import_uid?: string;
   created_at: string;
   updated_at: string;
   user_id: string;
@@ -423,10 +428,12 @@ export interface CreateCalendarEventDecryptedRequest {
   all_day?: boolean;
   calendar_id: string;
   recurrence_rule?: string;
+  recurrence_exception?: string[];
   is_group_event?: boolean;
   is_task_reservation_space?: boolean;
   parent_group_event_id?: string;
   task_id?: string;
+  import_uid?: string;
 }
 
 export interface UpdateCalendarEventDecryptedRequest {

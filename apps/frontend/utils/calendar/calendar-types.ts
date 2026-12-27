@@ -29,7 +29,10 @@ export interface RecurrencePattern {
   frequency: RecurrenceFrequency;
   endDate?: Date; // Optional end date for the recurrence
   interval?: number; // How many units between occurrences (default: 1)
-  daysOfWeek?: number[]; // For weekly/monthly recurrence (0 = Sunday, 6 = Saturday)
+  daysOfWeek?: number[]; // For weekly/monthly/yearly recurrence (0 = Sunday, 6 = Saturday)
+  positions?: number[]; // Monthly/yearly: which of the matching weekdays (1 = first, -1 = last)
+  monthDays?: number[]; // Monthly/yearly: days of the month (-1 = last day)
+  weekStart?: 0 | 1; // First day of the week, for every second week and the like (default: Monday)
 }
 
 export type CalendarEvent = CalendarEventDecrypted;
