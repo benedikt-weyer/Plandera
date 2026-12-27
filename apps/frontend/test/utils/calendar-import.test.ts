@@ -5,7 +5,7 @@ import { TextDecoder as NodeTextDecoder } from "node:util";
 import type { DecryptedBackendInterface } from "@/utils/api/decrypted-backend-interface";
 import { parseIcs } from "@/utils/calendar/ics-parser";
 import { planImport, runImport, startRecord, undoImport, type ImportRecord } from "@/utils/import/calendar-import";
-import { readCalendarFile } from "@/utils/import/import-files";
+import { readImportFile } from "@/utils/import/import-files";
 
 // Browsers have these; jsdom does not.
 Object.assign(globalThis, {
@@ -40,17 +40,17 @@ function fakeBackend() {
 }
 
 const file = [{
-  name: "export",
-  calendar: parseIcs(ics("X-WR-CALNAME:Work", ...vevent("a"), ...vevent("b"),
+  name: "Work",
+  ...parseIcs(ics("X-WR-CALNAME:Work", ...vevent("a"), ...vevent("b"),
     "BEGIN:VTODO", "UID:child", "RELATED-TO:parent", "SUMMARY:Child", "END:VTODO",
     "BEGIN:VTODO", "UID:parent", "SUMMARY:Parent", "END:VTODO",
-    "BEGIN:VTODO", "UID:old", "SUMMARY:Old", "STATUS:COMPLETED", "END:VTODO")),
+    "BEGIN:VTODO", "UID:old", "SUMMARY:Old", "STATUS:COMPLETED", "END:VTODO")) as Omit<ReturnType<typeof parseIcs>, "name">,
 }];
 
 async function importAll(fake: ReturnType<typeof fakeBackend>, last: ImportRecord | null = null) {
   const plan = await planImport(file, fake.backend);
   const record = startRecord(last);
-  const choices = plan.calendars.map((planned) => ({ planned, calendarId: planned.knownCalendarId }));
+  const choices = plan.sources.map((planned) => ({ planned, calendarId: planned.knownCalendarId, projectId: planned.knownProjectId }));
   const error = await runImport(plan, choices, fake.backend, record, { untitled: "Untitled", includeCompleted: false }).then(() => null, (e) => e);
   record.incomplete = !!error;
   return { plan, record, error };
@@ -73,7 +73,7 @@ describe("calendar import", () => {
     const fake = fakeBackend();
     await importAll(fake);
     const { plan, record } = await importAll(fake);
-    expect(plan.calendars[0]).toMatchObject({ events: [], openTodos: [], known: 4 });
+    expect(plan.sources[0]).toMatchObject({ events: [], openTodos: [], known: 4 });
     expect(record).toMatchObject({ calendars: [], projects: [], events: [], tasks: [] });
     expect(fake.calendarEvents.rows.size).toBe(2);
   });
@@ -104,6 +104,42 @@ describe("calendar import", () => {
     await undoImport(record, fake.backend);
     expect([...fake.calendarEvents.rows.values()].map(({ title }) => title)).toEqual(["mine"]);
     expect(fake.calendars.rows.size).toBe(1);
+  });
+});
+
+describe("to-do lists with folders and sections", () => {
+  const todo = (uid: string, section?: string) => ({ uid, title: uid, section, completed: false });
+  const lists = [
+    { name: "Home", folder: "Private", events: [], issues: [], todos: [todo("1"), todo("2", "Garden"), todo("3", "Garden")] },
+    { name: "Sport", folder: "Private", events: [], issues: [], todos: [todo("4")] },
+  ];
+  const run = async (fake: ReturnType<typeof fakeBackend>, sources: typeof lists) => {
+    const plan = await planImport(sources, fake.backend);
+    const record = startRecord(null);
+    await runImport(plan, plan.sources.map((planned) => ({ planned, projectId: planned.knownProjectId })), fake.backend, record, { untitled: "", includeCompleted: false });
+    return record;
+  };
+  const tree = (fake: ReturnType<typeof fakeBackend>) =>
+    [...fake.projects.rows.values()].map(({ name, parent_id }) => `${fake.projects.rows.get(parent_id)?.name ?? ""}/${name}`);
+  const expected = ["/Private", "Private/Home", "Home/Garden", "Private/Sport"];
+
+  it("become nested projects, which are used again and undone from the inside", async () => {
+    const fake = fakeBackend();
+    const record = await run(fake, lists);
+    expect(tree(fake)).toEqual(expected);
+    const inProject = Object.fromEntries([...fake.canDoList.rows.values()].map(({ content, project_id }) => [content, fake.projects.rows.get(project_id).name]));
+    expect(inProject).toEqual({ 1: "Home", 2: "Garden", 3: "Garden", 4: "Sport" });
+
+    const later = [{ ...lists[0], todos: [...lists[0].todos, todo("5", "Garden")] }, { ...lists[1], name: "Music", todos: [todo("6")] }];
+    const second = await run(fake, later);
+    expect(second.tasks).toHaveLength(2);
+    expect(tree(fake)).toEqual([...expected, "Private/Music"]);
+    await undoImport(second, fake.backend);
+    expect(tree(fake)).toEqual(expected);
+
+    await undoImport(record, fake.backend);
+    expect(fake.projects.rows.size).toBe(0);
+    expect(fake.canDoList.rows.size).toBe(0);
   });
 });
 
@@ -139,19 +175,26 @@ const asFile = (name: string, data: Buffer | string) => {
   return { name, arrayBuffer: async () => bytes.buffer } as unknown as File;
 };
 
-describe("readCalendarFile", () => {
+describe("readImportFile", () => {
   it("opens the ZIP file Google exports", async () => {
-    const files = await readCalendarFile(asFile("me.ical.zip", zip({ "me@example.com.ics": ics(...vevent("a")), "Family.ics": ics(...vevent("b")), "notes.txt": "x" })));
-    expect(files.map(({ name, calendar }) => [name, calendar.events.length])).toEqual([["me@example.com", 1], ["Family", 1]]);
+    const files = await readImportFile(asFile("me.ical.zip", zip({ "me@example.com.ics": ics(...vevent("a")), "Family.ics": ics(...vevent("b")), "notes.txt": "x" })));
+    expect(files.map(({ name, events }) => [name, events.length])).toEqual([["me@example.com", 1], ["Family", 1]]);
+  });
+
+  it("opens a Todoist backup, also with two projects of one name", async () => {
+    const csv = "TYPE,CONTENT,INDENT\ntask,Call,1";
+    const files = await readImportFile(asFile("backup.zip", zip({ "Home [1].csv": csv, "Home [2].csv": csv, "Work [3].csv": csv })));
+    expect(files.map(({ name }) => name)).toEqual(["Home", "Home", "Work"]);
+    expect(new Set(files.map(({ todos }) => todos[0].uid)).size).toBe(3);
   });
 
   it("reads the encoding of old Windows programs", async () => {
-    const [{ calendar }] = await readCalendarFile(asFile("a.ics", Buffer.from(ics("BEGIN:VEVENT", "UID:u", "SUMMARY:Müll", "DTSTART:20260710", "END:VEVENT"), "latin1")));
-    expect(calendar.events[0].title).toBe("Müll");
+    const [{ events }] = await readImportFile(asFile("a.ics", Buffer.from(ics("BEGIN:VEVENT", "UID:u", "SUMMARY:Müll", "DTSTART:20260710", "END:VEVENT"), "latin1")));
+    expect(events[0].title).toBe("Müll");
   });
 
   it("finds nothing in other files", async () => {
-    expect(await readCalendarFile(asFile("a.txt", "hello"))).toEqual([]);
-    await expect(readCalendarFile(asFile("a.zip", "PK nonsense"))).rejects.toThrow("ZIP");
+    expect(await readImportFile(asFile("a.txt", "hello"))).toEqual([]);
+    await expect(readImportFile(asFile("a.zip", "PK nonsense"))).rejects.toThrow("ZIP");
   });
 });

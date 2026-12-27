@@ -28,14 +28,33 @@ function offsetAt(formatter: Intl.DateTimeFormat, instant: number): number {
   return Math.round((wall - Math.floor(instant / 1000) * 1000) / MINUTE);
 }
 
+function findFormatter(tzid: string): Intl.DateTimeFormat | null {
+  const segments = tzid.split('/').filter(Boolean);
+  const candidates = [segments.slice(-3), segments.slice(-2), segments.slice(-1)].map((parts) => parts.join('/'));
+  return candidates.map(formatterFor).find(Boolean) ?? null;
+}
+
+/** What a clock in the zone shows at an instant, as if it were UTC; null for an unknown zone. */
+export function wallTimeIn(tzid: string, instant: number): number | null {
+  const formatter = findFormatter(tzid);
+  return formatter && instant + offsetAt(formatter, instant) * MINUTE;
+}
+
+/** A Date with the wall-clock fields as local time. */
+export const wallTimeToLocal = (time: number) => {
+  const wall = new Date(time);
+  return new Date(
+    wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(),
+    wall.getUTCHours(), wall.getUTCMinutes(), wall.getUTCSeconds(),
+  );
+};
+
 /**
  * The zone of a TZID such as `Europe/Berlin`, or of a prefixed one such as
  * `/freeassociation.sourceforge.net/Europe/Berlin`; null if it is no such name.
  */
 export function namedZone(tzid: string): ZoneOffset | null {
-  const segments = tzid.split('/').filter(Boolean);
-  const candidates = [segments.slice(-3), segments.slice(-2), segments.slice(-1)].map((parts) => parts.join('/'));
-  const formatter = candidates.map(formatterFor).find(Boolean);
+  const formatter = findFormatter(tzid);
   if (!formatter) {
     return null;
   }

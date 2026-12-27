@@ -7,7 +7,7 @@ import { addDays, differenceInCalendarDays, endOfDay, startOfDay } from 'date-fn
 import type { CalendarEvent } from './calendar-types';
 import { occurrences, serializeRecurrencePattern } from './recurrence';
 import { parseRRule } from './rrule';
-import { namedZone, runsParallelToLocalTime, type ZoneOffset } from './time-zones';
+import { namedZone, runsParallelToLocalTime, wallTimeToLocal, type ZoneOffset } from './time-zones';
 
 /** How long an event without a length is shown. */
 const DEFAULT_DURATION_MS = 30 * 60_000;
@@ -180,15 +180,6 @@ function parseOffset(value: string | undefined): number | null {
   return match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) : null;
 }
 
-/** A Date with the wall-clock fields as local time. */
-const toLocalFields = (time: number) => {
-  const wall = new Date(time);
-  return new Date(
-    wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(),
-    wall.getUTCHours(), wall.getUTCMinutes(), wall.getUTCSeconds(),
-  );
-};
-
 /** The zone a file describes itself, for names only its own program knows (Outlook's "W. Europe Standard Time"). */
 function describedZone(timezone: Component): ZoneOffset | null {
   const phases = timezone.children.flatMap((phase) => {
@@ -197,7 +188,7 @@ function describedZone(timezone: Component): ZoneOffset | null {
     if (!start || offset === null) {
       return [];
     }
-    let first = toLocalFields(start.time);
+    let first = wallTimeToLocal(start.time);
     const rrule = find(phase, 'RRULE')?.value;
     // Outlook starts all its rules in January 1601, whatever month they are for.
     const month = Number(rrule?.match(/BYMONTH=(\d+)/)?.[1] ?? 0);
@@ -211,7 +202,7 @@ function describedZone(timezone: Component): ZoneOffset | null {
   }
 
   return (wallTime) => {
-    const local = toLocalFields(wallTime);
+    const local = wallTimeToLocal(wallTime);
     let latest = -Infinity;
     let offset: number | null = null;
     for (const phase of phases) {
@@ -277,7 +268,7 @@ export function parseIcs(icsText: string): IcsCalendar {
         return new Date(wall.time);
       }
       const zone = tzid && !wall.dateOnly ? zoneOf(tzid) : null;
-      return zone ? new Date(wall.time - zone(wall.time) * 60_000) : toLocalFields(wall.time);
+      return zone ? new Date(wall.time - zone(wall.time) * 60_000) : wallTimeToLocal(wall.time);
     };
     const readDate = (component: Component, name: string) => {
       const property = find(component, name);
@@ -347,7 +338,7 @@ export function parseIcs(icsText: string): IcsCalendar {
 
       const rrules = findAll(component, 'RRULE');
       if (!replaces && rrules.length > 0) {
-        const dayShift = differenceInCalendarDays(start.instant, toLocalFields(start.wall.time));
+        const dayShift = differenceInCalendarDays(start.instant, wallTimeToLocal(start.wall.time));
         const pattern = rrules.length === 1 && findAll(component, 'EXRULE').length === 0
           ? parseRRule(rrules[0].value, start.instant, dayShift)
           : null;

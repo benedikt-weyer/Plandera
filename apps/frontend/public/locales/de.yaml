@@ -365,16 +365,18 @@ plan:
   choosePlan: "Tarif wählen"
 
 calendarImport:
-  title: "Aus anderen Kalendern importieren"
-  description: "Übernimm deine Kalender und Aufgaben aus Google, Apple, Outlook, Proton, Tuta, Nextcloud und anderen Apps, die .ics-Dateien exportieren. Die Dateien werden auf diesem Gerät gelesen und verschlüsselt; der Server sieht ihren Inhalt nie."
-  howToExport: "Wie exportiere ich dort meinen Kalender?"
-  chooseFiles: "Dateien wählen (.ics oder .zip)"
+  title: "Aus anderen Apps importieren"
+  description: "Übernimm deine Kalender und Aufgaben aus Google, Apple, Outlook, Proton, Tuta, Nextcloud, Todoist, TickTick und anderen Apps, die .ics-Dateien exportieren. Die Dateien werden auf diesem Gerät gelesen und verschlüsselt; der Server sieht ihren Inhalt nie."
+  howToExport: "Wie exportiere ich dort meine Daten?"
+  chooseFiles: "Dateien wählen (.ics, .csv oder .zip)"
   reading: "Wird gelesen..."
-  unreadableFiles: "Kein Kalender gefunden in: {files}"
+  unreadableFiles: "Nichts zum Importieren gefunden in: {files}"
   found: "Neu: Termine {events}, Aufgaben {tasks}."
+  foundTodos: "Neue Aufgaben: {tasks}."
   known: "Schon in Plandera: {count}."
   target: "Wohin mit {name}"
   newCalendar: "Als neuer Kalender"
+  newProject: "Als neues Projekt"
   intoCalendar: "In {name}"
   skip: "Weglassen"
   includeCompleted: "Auch erledigte Aufgaben importieren"
@@ -395,9 +397,11 @@ calendarImport:
   issues:
     unreadable: "Weggelassen, weil der Eintrag kein lesbares Datum oder keinen Titel hat:"
     repeatUnsupported: "Wiederholt sich auf eine Art, die Plandera nicht kennt, daher wird nur der erste Termin übernommen:"
-    todoRepeat: "Aufgaben wiederholen sich in Plandera nicht, daher werden diese einmal übernommen:"
+    todoRepeat: "Aufgaben wiederholen sich in Plandera nicht, daher werden diese einmal übernommen, mit der Regel in der Beschreibung, falls es eine gibt:"
     unknownZone: "Unbekannte Zeitzone, daher gilt die Uhrzeit als deine Ortszeit:"
     otherClockChange: "In dieser Zeitzone wird die Uhr an anderen Tagen umgestellt, daher können spätere Termine zeitweise eine Stunde abweichen:"
+    dateUnreadable: "Das Datum ist nicht eindeutig, daher steht es stattdessen in der Beschreibung:"
+    note: "Notizen werden als Aufgaben übernommen:"
   providers:
     google:
       name: "Google Kalender"
@@ -417,3 +421,9 @@ calendarImport:
     nextcloud:
       name: "Nextcloud Kalender"
       steps: "Bearbeite einen Kalender über den Stift neben seinem Namen und exportiere ihn."
+    todoist:
+      name: "Todoist"
+      steps: "Für alles auf einmal (bezahlte Tarife): Öffne Einstellungen, Backups, und lade ein Backup herunter. Wähle die .zip-Datei hier so, wie sie ist. Für ein einzelnes Projekt: Öffne sein Drei-Punkte-Menü, dann Importieren & Exportieren, als CSV exportieren. Erledigte Aufgaben sind in diesen Dateien nicht enthalten."
+    ticktick:
+      name: "TickTick"
+      steps: "Öffne in der Web-App Einstellungen, dann Backup, und erstelle ein Backup. Wenn Plandera in der Datei nichts findet, stelle TickTick auf Englisch um und erstelle es noch einmal."

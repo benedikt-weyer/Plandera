@@ -365,16 +365,18 @@ plan:
   choosePlan: "Choose a plan"
 
 calendarImport:
-  title: "Import from other calendars"
-  description: "Bring your calendars and to-dos over from Google, Apple, Outlook, Proton, Tuta, Nextcloud and other apps that export .ics files. The files are read and encrypted on this device; the server never sees their contents."
-  howToExport: "How do I export my calendar there?"
-  chooseFiles: "Choose files (.ics or .zip)"
+  title: "Import from other apps"
+  description: "Bring your calendars and to-dos over from Google, Apple, Outlook, Proton, Tuta, Nextcloud, Todoist, TickTick and other apps that export .ics files. The files are read and encrypted on this device; the server never sees their contents."
+  howToExport: "How do I export my data there?"
+  chooseFiles: "Choose files (.ics, .csv or .zip)"
   reading: "Reading..."
-  unreadableFiles: "No calendar found in: {files}"
+  unreadableFiles: "Found nothing to import in: {files}"
   found: "To add: events {events}, to-dos {tasks}."
+  foundTodos: "To-dos to add: {tasks}."
   known: "Already in Plandera: {count}."
   target: "Where to put {name}"
   newCalendar: "As a new calendar"
+  newProject: "As a new project"
   intoCalendar: "Into {name}"
   skip: "Leave out"
   includeCompleted: "Also import completed to-dos"
@@ -395,9 +397,11 @@ calendarImport:
   issues:
     unreadable: "Left out, because the entry has no readable date or title:"
     repeatUnsupported: "Repeats in a way Plandera does not support, so only the first date is added:"
-    todoRepeat: "To-dos do not repeat in Plandera, so these are added once:"
+    todoRepeat: "To-dos do not repeat in Plandera, so these are added once, with the rule in the description if there is one:"
     unknownZone: "Unknown time zone, so the time is taken as your local time:"
     otherClockChange: "The clocks change on other days in this time zone, so later dates can be an hour off for part of the year:"
+    dateUnreadable: "The date is not clear, so it is in the description instead:"
+    note: "Notes are added as to-dos:"
   providers:
     google:
       name: "Google Calendar"
@@ -417,3 +421,9 @@ calendarImport:
     nextcloud:
       name: "Nextcloud Calendar"
       steps: "Edit a calendar with the pencil next to its name and export it."
+    todoist:
+      name: "Todoist"
+      steps: "For everything at once (paid plans): open Settings, Backups, and download a backup. Choose the .zip file here as it is. For a single project: open its three-dot menu, then Import & export, Export to CSV. Completed to-dos are not in these files."
+    ticktick:
+      name: "TickTick"
+      steps: "In the web app, open Settings, then Backup, and generate a backup. If Plandera finds nothing in the file, switch TickTick to English and generate it again."

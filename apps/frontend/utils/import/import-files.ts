@@ -1,18 +1,15 @@
-/** Opens the files other calendars export: `.ics`, or a ZIP of them (Google). */
-import { isIcsText, parseIcs, type IcsCalendar } from '@/utils/calendar/ics-parser';
-
-export interface CalendarFile {
-  /** File name without its folder and ending. */
-  name: string;
-  calendar: IcsCalendar;
-}
+/** Opens the files other apps export: `.ics` and `.csv`, or a ZIP of them. */
+import { isIcsText, parseIcs } from '@/utils/calendar/ics-parser';
+import { readTickTick } from './ticktick';
+import { readTodoist, todoistProjectName } from './todoist';
+import type { ImportSource } from './types';
 
 const LOCAL_HEADER = 0x04034b50;
 const DIRECTORY_ENTRY = 0x02014b50;
 const DIRECTORY_END = 0x06054b50;
 const DIRECTORY_END_LENGTH = 22;
 const ENCRYPTED_FLAG = 1;
-/** Far above any real calendar; keeps a broken or hostile ZIP from filling the memory. */
+/** Far above any real export; keeps a broken or hostile ZIP from filling the memory. */
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
 
 async function inflate(data: Uint8Array<ArrayBuffer>, budget: number): Promise<Uint8Array<ArrayBuffer>> {
@@ -30,8 +27,8 @@ async function inflate(data: Uint8Array<ArrayBuffer>, budget: number): Promise<U
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
-/** The `.ics` files in a ZIP. */
-export async function unzipCalendars(zip: Uint8Array<ArrayBuffer>): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }[]> {
+/** The files of known kinds in a ZIP. */
+async function unzipExports(zip: Uint8Array<ArrayBuffer>): Promise<{ name: string; data: Uint8Array<ArrayBuffer> }[]> {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
   let end = zip.length - DIRECTORY_END_LENGTH;
   while (end >= 0 && view.getUint32(end, true) !== DIRECTORY_END) {
@@ -57,7 +54,7 @@ export async function unzipCalendars(zip: Uint8Array<ArrayBuffer>): Promise<{ na
     const name = new TextDecoder().decode(zip.subarray(entry + 46, entry + 46 + nameLength));
     entry += 46 + nameLength + view.getUint16(entry + 30, true) + view.getUint16(entry + 32, true);
 
-    if (!name.toLowerCase().endsWith('.ics') || name.startsWith('__MACOSX/')) {
+    if (!/\.(?:ics|csv)$/i.test(name) || name.startsWith('__MACOSX/')) {
       continue;
     }
     if (view.getUint32(header, true) !== LOCAL_HEADER || flags & ENCRYPTED_FLAG || (method !== 0 && method !== 8)) {
@@ -72,7 +69,7 @@ export async function unzipCalendars(zip: Uint8Array<ArrayBuffer>): Promise<{ na
   return files;
 }
 
-/** Calendar files are UTF-8; some old programs still write Windows' own encoding. */
+/** Exports are UTF-8; some old programs still write Windows' own encoding. */
 function decodeText(data: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(data);
@@ -81,15 +78,27 @@ function decodeText(data: Uint8Array): string {
   }
 }
 
-const baseName = (path: string) => path.split('/').pop()!.replace(/\.(?:ics|ical|icalendar|zip)$/i, '');
+const baseName = (path: string) => path.split('/').pop()!.replace(/\.(?:ics|ical|icalendar|csv|zip)$/i, '');
 
-/** The calendars in one chosen file; none if it holds no calendar or cannot be read. */
-export async function readCalendarFile(file: File): Promise<CalendarFile[]> {
+/** What is in one chosen file; nothing if it is no export of a known app. */
+export async function readImportFile(file: File): Promise<ImportSource[]> {
   const data = new Uint8Array(await file.arrayBuffer());
   const isZip = data[0] === 0x50 && data[1] === 0x4b;
-  const entries = isZip ? await unzipCalendars(data) : [{ name: file.name, data }];
-  return entries.flatMap(({ name, data: content }) => {
-    const text = decodeText(content);
-    return isIcsText(text) ? [{ name: baseName(name), calendar: parseIcs(text) }] : [];
+  const entries = (isZip ? await unzipExports(data) : [{ name: file.name, data }]).map((entry) => ({
+    fileName: baseName(entry.name),
+    text: decodeText(entry.data),
+  }));
+  const projectNames = entries.map(({ fileName }) => todoistProjectName(fileName));
+
+  return entries.flatMap(({ fileName, text }, index) => {
+    if (isIcsText(text)) {
+      const { name, ...calendar } = parseIcs(text);
+      return [{ ...calendar, name: name ?? fileName }];
+    }
+    const project = projectNames[index];
+    // Projects of the same name are only told apart by the id in the file name.
+    const isOnlyOne = projectNames.filter((name) => name === project).length === 1;
+    const todoist = readTodoist(text, project, isOnlyOne ? project : fileName);
+    return todoist ? [todoist] : (readTickTick(text) ?? []);
   });
 }

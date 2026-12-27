@@ -12,31 +12,31 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getBackend } from '@/utils/api/backend-interface';
 import { getDecryptedBackend } from '@/utils/api/decrypted-backend';
-import type { CalendarDecrypted } from '@/utils/api/types';
-import type { IcsIssue, IcsIssueKind } from '@/utils/calendar/ics-parser';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import {
   isWritableCalendar, loadLastImport, planImport, runImport, saveLastImport, startRecord, undoImport,
-  type ImportPlan, type ImportRecord, type PlannedCalendar,
+  type ImportPlan, type ImportRecord, type PlannedSource,
 } from '@/utils/import/calendar-import';
-import { readCalendarFile, type CalendarFile } from '@/utils/import/import-files';
+import { readImportFile } from '@/utils/import/import-files';
+import type { ImportIssue, ImportIssueKind, ImportSource } from '@/utils/import/types';
 
-const PROVIDERS = ['google', 'apple', 'outlook', 'proton', 'tuta', 'nextcloud'] as const;
-const NEW_CALENDAR = 'new';
+const PROVIDERS = ['google', 'apple', 'outlook', 'proton', 'tuta', 'nextcloud', 'todoist', 'ticktick'] as const;
+const NEW = 'new';
 const SKIP = 'skip';
 /** Titles listed for each kind of problem. */
 const SHOWN_TITLES = 5;
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Brings calendars and to-dos over from other providers, from their export files. */
+/** Brings calendars and to-dos over from other apps, from their export files. */
 export function ImportCalendarsSection() {
   const { t } = useTranslation();
   const fileInput = useRef<HTMLInputElement>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
-  const [calendars, setCalendars] = useState<CalendarDecrypted[]>([]);
-  /** Where each file goes: a calendar id, NEW_CALENDAR or SKIP. */
+  const [calendars, setCalendars] = useState<{ id: string; name: string }[]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  /** Where each source goes: the id of a calendar (or project, for lists), NEW or SKIP. */
   const [targets, setTargets] = useState<string[]>([]);
   const [includeCompleted, setIncludeCompleted] = useState(false);
   const [unreadable, setUnreadable] = useState<string[]>([]);
@@ -71,11 +71,11 @@ export function ImportCalendarsSection() {
     setMessage(null);
     setPlan(null);
     try {
-      const read: CalendarFile[] = [];
+      const read: ImportSource[] = [];
       const failed: string[] = [];
       for (const file of files) {
-        const found = await readCalendarFile(file).catch((error) => {
-          console.error('Reading a calendar file failed:', error);
+        const found = await readImportFile(file).catch((error) => {
+          console.error('Reading an export file failed:', error);
           return [];
         });
         read.push(...found);
@@ -86,11 +86,14 @@ export function ImportCalendarsSection() {
       setUnreadable(failed);
       if (read.length > 0) {
         const backend = getDecryptedBackend();
-        const [newPlan, existing] = await Promise.all([planImport(read, backend), backend.calendars.getAll()]);
-        const writable = existing.data.filter(isWritableCalendar);
+        const [newPlan, allCalendars, allProjects] = await Promise.all([
+          planImport(read, backend), backend.calendars.getAll(), backend.projects.getAll({ all: true }),
+        ]);
+        const writable = allCalendars.data.filter(isWritableCalendar);
         setCalendars(writable);
-        setTargets(newPlan.calendars.map(({ knownCalendarId }) =>
-          writable.some(({ id }) => id === knownCalendarId) ? knownCalendarId! : NEW_CALENDAR));
+        setProjects(allProjects.data);
+        setTargets(newPlan.sources.map(({ isCalendar, knownCalendarId, knownProjectId }) =>
+          (isCalendar ? writable.find(({ id }) => id === knownCalendarId)?.id : knownProjectId) ?? NEW));
         setPlan(newPlan);
       }
     } catch (error) {
@@ -104,9 +107,9 @@ export function ImportCalendarsSection() {
     }
   };
 
-  const countOf = (planned: PlannedCalendar) =>
+  const countOf = (planned: PlannedSource) =>
     planned.events.length + planned.openTodos.length + (includeCompleted ? planned.completedTodos.length : 0);
-  const chosen = plan?.calendars.filter((_, index) => targets[index] !== SKIP) ?? [];
+  const chosen = plan?.sources.filter((_, index) => targets[index] !== SKIP) ?? [];
   const total = chosen.reduce((sum, planned) => sum + countOf(planned), 0);
   const hasCompleted = chosen.some(({ completedTodos }) => completedTodos.length > 0);
 
@@ -121,8 +124,16 @@ export function ImportCalendarsSection() {
     setDone(0);
     setMessage(null);
     try {
-      const choices = plan.calendars.flatMap((planned, index) =>
-        targets[index] === SKIP ? [] : [{ planned, calendarId: targets[index] === NEW_CALENDAR ? undefined : targets[index] }]);
+      const choices = plan.sources.flatMap((planned, index) =>
+        {
+        if (targets[index] === SKIP) {
+          return [];
+        }
+        const target = targets[index] === NEW ? undefined : targets[index];
+        return [planned.isCalendar
+          ? { planned, calendarId: target, projectId: planned.knownProjectId }
+          : { planned, projectId: target }];
+      });
       await runImport(plan, choices, getDecryptedBackend(), record, {
         untitled: t('calendarImport.untitled'),
         includeCompleted,
@@ -195,9 +206,9 @@ export function ImportCalendarsSection() {
         ref={fileInput}
         type="file"
         multiple
-        accept=".ics,.ical,.icalendar,.zip,text/calendar,application/zip"
+        accept=".ics,.ical,.icalendar,.csv,.zip,text/calendar,text/csv,application/zip"
         className="hidden"
-        data-testid="calendar-files"
+        data-testid="import-files"
         aria-label={t('calendarImport.chooseFiles')}
         onChange={(event) => void handleFiles([...(event.target.files ?? [])])}
       />
@@ -214,13 +225,13 @@ export function ImportCalendarsSection() {
 
       {plan && (
         <div className="space-y-4 rounded-lg border p-4">
-          {plan.calendars.map((planned, index) => (
+          {plan.sources.map((planned, index) => (
             <div key={index} className="space-y-2 border-b pb-4 last:border-b-0 last:pb-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-medium">{planned.name}</h3>
+                  <h3 className="font-medium">{[planned.folder, planned.name].filter(Boolean).join(' / ')}</h3>
                   <p className="text-sm text-muted-foreground">
-                    {t('calendarImport.found', {
+                    {t(planned.isCalendar ? 'calendarImport.found' : 'calendarImport.foundTodos', {
                       events: planned.events.length,
                       tasks: planned.openTodos.length + (includeCompleted ? planned.completedTodos.length : 0),
                     })}
@@ -236,8 +247,8 @@ export function ImportCalendarsSection() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NEW_CALENDAR}>{t('calendarImport.newCalendar')}</SelectItem>
-                    {calendars.map(({ id, name }) => (
+                    <SelectItem value={NEW}>{t(planned.isCalendar ? 'calendarImport.newCalendar' : 'calendarImport.newProject')}</SelectItem>
+                    {(planned.isCalendar ? calendars : projects).map(({ id, name }) => (
                       <SelectItem key={id} value={id}>{t('calendarImport.intoCalendar', { name })}</SelectItem>
                     ))}
                     <SelectItem value={SKIP}>{t('calendarImport.skip')}</SelectItem>
@@ -309,9 +320,9 @@ export function ImportCalendarsSection() {
 }
 
 /** What could not be taken over as it was, by kind. */
-function Issues({ issues }: { issues: IcsIssue[] }) {
+function Issues({ issues }: { issues: ImportIssue[] }) {
   const { t } = useTranslation();
-  const byKind = new Map<IcsIssueKind, string[]>();
+  const byKind = new Map<ImportIssueKind, string[]>();
   for (const { kind, title } of issues) {
     byKind.set(kind, [...(byKind.get(kind) ?? []), title || t('calendarImport.untitled')]);
   }
