@@ -57,32 +57,6 @@ export const signInClient = async (formData: FormData): Promise<{ error?: string
   }
 };
 
-export const forgotPasswordClient = async (formData: FormData): Promise<{ error?: string; success?: string }> => {
-  const email = formData.get("email")?.toString();
-
-  if (!email) {
-    return { error: "Email is required" };
-  }
-
-  try {
-    const backend = getBackend();
-    const { error } = await backend.auth.resetPasswordForEmail({
-      email,
-      redirectTo: `/auth/callback?redirect_to=/reset-password`,
-    });
-
-    if (error) {
-      console.error("Reset password error:", error);
-      return { error: "Could not reset password" };
-    }
-
-    return { success: "Check your email for a link to reset your password." };
-  } catch (error) {
-    console.error("Reset password error:", error);
-    return { error: "An error occurred while resetting password" };
-  }
-};
-
 export const resetPasswordClient = async (formData: FormData): Promise<{ error?: string; success?: string }> => {
   const currentPassword = formData.get("currentPassword") as string;
   const password = formData.get("password") as string;

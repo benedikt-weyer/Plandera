@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 
 import HeaderAuth from "@/components/auth/header-auth";
+import { Notices } from "@/components/notices";
 import PlanBanner from "@/components/plan-banner";
+import RecoveryNotice from "@/components/recovery-notice";
 import { ReminderRunner } from "@/components/reminder-runner";
 import { ThemeSwitcher } from "@/components/dashboard/theme-switcher";
 import { Navbar } from "@/components/navbar";
@@ -64,7 +66,10 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
   return (
     <>
       <Navbar themeSwitcher={<ThemeSwitcher />} authComponent={<HeaderAuth />} />
-      <PlanBanner />
+      <Notices>
+        <PlanBanner />
+        <RecoveryNotice />
+      </Notices>
       <main className="flex w-full flex-col items-center gap-20">{children}</main>
       <Toaster />
       <ReminderRunner />

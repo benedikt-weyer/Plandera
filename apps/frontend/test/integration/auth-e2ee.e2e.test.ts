@@ -26,6 +26,7 @@ Object.assign(globalThis, {
 import { DecryptedBackendImpl } from '@/utils/api/decrypted-backend-impl';
 import RustBackendImpl from '@/utils/api/rust-backend-impl';
 import { deriveAccountCredentials, LATEST_KDF_VERSION } from '@/utils/cryptography/kdf';
+import { createRecoveryKey, deriveRecoveryAuthKey, sealForRecovery } from '@/utils/cryptography/recovery';
 import {
   computeApiUserPin,
   createApiToken,
@@ -376,6 +377,161 @@ run('auth and E2EE against a live backend', () => {
     });
   });
 
+  describe('recovery phrase', () => {
+    const recoveryEmail = `e2e-recovery-${Date.now()}@example.com`;
+    const firstPassword = 'the password that gets lost';
+    const phraseKey = createRecoveryKey();
+    let eventId = '';
+    let saved: Map<string, string>;
+    let device: InstanceType<typeof RustBackendImpl>;
+
+    const recover = async (key: Uint8Array, forEmail = recoveryEmail) =>
+      api('/api/auth/recovery/open', { body: { email: forEmail, authKey: await deriveRecoveryAuthKey(key) } });
+    const titleWith = async (key: CryptKey, token: string) => {
+      const event = (await getEvent(token, eventId)).json.data;
+      return ((await decryptJsonWithWrappedDek(event, event.wrapped_dek, key)) as Json).title;
+    };
+
+    beforeAll(async () => {
+      saved = new Map(store);
+      store.clear();
+      device = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+      const { session, error } = await device.auth.signUp({ email: recoveryEmail, password: firstPassword });
+      expect(error).toBeNull();
+      const event = await api('/api/calendar-events', {
+        token: session!.access_token,
+        body: await encryptJsonForRecipient({ title: 'still here' }, session!.user.id, await ownKekPublicKey(getStoredCryptKey()!)),
+      });
+      eventId = event.json.data.id;
+    });
+
+    afterAll(() => {
+      store.clear();
+      saved.forEach((value, key) => store.set(key, value));
+    });
+
+    it('is set and shown again only with the password', async () => {
+      await expect(device.auth.getRecoveryStatus()).resolves.toBeNull();
+      expect((await device.auth.setRecoveryKey('wrong password', phraseKey)).error).toMatch(/password/i);
+      const token = store.get('auth_token')!;
+      const forged = { currentAuthKey: 'f'.repeat(64), ...(await sealForRecovery(createRecoveryKey(), getStoredCryptKey()!)) };
+      expect((await api('/api/auth/recovery', { token, method: 'PUT', body: forged })).status).toBe(401);
+      expect((await api('/api/auth/recovery/remove', { token, body: { currentAuthKey: 'f'.repeat(64) } })).status).toBe(401);
+      expect((await api('/api/auth/recovery')).status).toBe(401);
+
+      expect((await device.auth.setRecoveryKey(firstPassword, phraseKey)).error).toBeNull();
+      await expect(device.auth.getRecoveryStatus()).resolves.toMatchObject({ createdAt: expect.any(String) });
+      expect((await device.auth.revealRecoveryKey('wrong password')).recoveryKey).toBeNull();
+      expect((await device.auth.revealRecoveryKey(firstPassword)).recoveryKey).toEqual(phraseKey);
+    }, 60_000);
+
+    it('is not open to api users', async () => {
+      expect((await api('/api/auth/recovery', { token: apiUserToken })).status).toBeGreaterThanOrEqual(400);
+    });
+
+    it('answers a wrong phrase and an unknown email the same way, and stops guessing', async () => {
+      const wrong = await recover(createRecoveryKey());
+      const unknown = await recover(phraseKey, `nobody-${Date.now()}@example.com`);
+      const withoutPhrase = await recover(phraseKey, email);
+      expect(wrong.status).toBe(401);
+      expect(unknown).toEqual(wrong);
+      expect(withoutPhrase).toEqual(wrong);
+
+      const ip = '203.0.113.77';
+      const guess = { email: `guessed-${Date.now()}@example.com`, authKey: 'a'.repeat(64) };
+      const statuses: number[] = [];
+      for (let i = 0; i < 12; i += 1) statuses.push((await api('/api/auth/recovery/open', { body: guess, ip })).status);
+      expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
+      expect(statuses[11]).toBe(429);
+    });
+
+    it('keeps working after a password change, which cannot leave it behind', async () => {
+      const token = store.get('auth_token')!;
+      const current = await credsFor(recoveryEmail, firstPassword);
+      const next = await credsFor(recoveryEmail, 'changed once');
+      const nextKek = await ownKekPublicKey(next.cryptKey);
+      const deks = (await api('/api/auth/owner-deks', { token })).json.data as Json[];
+      const rotation = {
+        currentAuthKey: current.authKey,
+        newAuthKey: next.authKey,
+        kekPublicKey: nextKek,
+        rewrappedDeks: await Promise.all(
+          deks.map(async (entry) => ({
+            resourceId: entry.resourceId,
+            wrappedDek: await rewrapWrappedDek(entry.wrappedDek, current.cryptKey, entry.wrappedDek.user_id, nextKek),
+          })),
+        ),
+      };
+      // An app from before recovery phrases, and one that knows only a replaced phrase.
+      expect((await api('/api/auth/rotate-password', { token, body: rotation })).status).toBe(400);
+      const replaced = await sealForRecovery(createRecoveryKey(), next.cryptKey);
+      expect((await api('/api/auth/rotate-password', { token, body: { ...rotation, recovery: replaced } })).status).toBe(409);
+
+      expect((await device.auth.updatePassword({ currentPassword: firstPassword, password: 'changed once' })).error).toBeNull();
+      expect((await recover(phraseKey)).status).toBe(200);
+      expect((await device.auth.revealRecoveryKey('changed once')).recoveryKey).toEqual(phraseKey);
+    }, 60_000);
+
+    it('sets a new password without the old one and keeps all data readable', async () => {
+      const oldToken = store.get('auth_token')!;
+      store.clear();
+      const newDevice = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+      const refused = await newDevice.auth.recoverAccount({ email: recoveryEmail, recoveryKey: createRecoveryKey(), newPassword: 'x'.repeat(10) });
+      expect(refused).toMatchObject({ notRecognized: true });
+      expect(store.get('auth_token')).toBeUndefined();
+
+      const order: string[] = [];
+      const result = await newDevice.auth.recoverAccount({
+        email: ` ${recoveryEmail.toUpperCase()}`,
+        recoveryKey: phraseKey,
+        newPassword: 'after the recovery',
+        beforePasswordChange: async () => {
+          order.push(await titleWith(getStoredCryptKey()!, store.get('auth_token')!));
+        },
+      });
+      expect(result.error).toBeNull();
+      expect(order).toEqual(['still here']);
+
+      // Signed in with the new password's key; every other session is over.
+      const next = await credsFor(recoveryEmail, 'after the recovery');
+      expect(cryptKeyToHex(getStoredCryptKey()!)).toBe(cryptKeyToHex(next.cryptKey));
+      expect((await api('/api/auth/me', { token: oldToken })).status).toBe(401);
+      const old = await credsFor(recoveryEmail, 'changed once');
+      expect((await api('/api/auth/login', { body: { email: recoveryEmail, authKey: old.authKey } })).status).toBe(401);
+      const login = await api('/api/auth/login', { body: { email: recoveryEmail, authKey: next.authKey } });
+      expect(login.status).toBe(200);
+      await expect(titleWith(next.cryptKey, login.json.data.token)).resolves.toBe('still here');
+      device = newDevice;
+    }, 60_000);
+
+    it('leaves nobody signed in when the new password is refused', async () => {
+      // An earlier password: the server refuses it.
+      const session = new Map(store);
+      const other = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+      const result = await other.auth.recoverAccount({ email: recoveryEmail, recoveryKey: phraseKey, newPassword: 'changed once' });
+      expect(result.error).toMatch(/earlier passwords/);
+      expect(store.get('auth_token')).toBeUndefined();
+      expect(getStoredCryptKey()).toBeNull();
+      session.forEach((value, key) => store.set(key, value));
+    }, 60_000);
+
+    it('stops working once replaced or removed', async () => {
+      const second = createRecoveryKey();
+      expect((await device.auth.setRecoveryKey('after the recovery', second)).error).toBeNull();
+      expect((await recover(phraseKey)).status).toBe(401);
+      expect((await recover(second)).status).toBe(200);
+
+      expect((await device.auth.removeRecoveryKey('after the recovery')).error).toBeNull();
+      expect((await recover(second)).status).toBe(401);
+      await expect(device.auth.getRecoveryStatus()).resolves.toBeNull();
+      // Without a phrase, a password change is as before; the account can be deleted with one.
+      expect((await device.auth.updatePassword({ currentPassword: 'after the recovery', password: 'one more' })).error).toBeNull();
+      expect((await device.auth.setRecoveryKey('one more', second)).error).toBeNull();
+      expect((await device.auth.deleteAccount()).error).toBeNull();
+      expect((await recover(second)).status).toBe(401);
+    }, 60_000);
+  });
+
   describe('accounts cannot be probed', () => {
     it('answers the salt request for an unknown email like for a real one', async () => {
       const unknown = `nobody-${Date.now()}@example.com`;
@@ -428,7 +584,10 @@ run('auth and E2EE against a live backend', () => {
       const saved = new Map(store);
       const device = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
       expect((await device.auth.signIn({ email: oldEmail, password: oldPassword })).error).toBeNull();
+      const phraseKey = createRecoveryKey();
+      expect((await device.auth.setRecoveryKey(oldPassword, phraseKey)).error).toBeNull();
       await expect(device.auth.upgradeKdf(oldPassword)).resolves.toEqual({ upgraded: true, error: null });
+      expect((await device.auth.revealRecoveryKey(oldPassword)).recoveryKey).toEqual(phraseKey);
       await expect(device.auth.upgradeKdf(oldPassword)).resolves.toEqual({ upgraded: false, error: null });
       const upgradedKey = getStoredCryptKey()!;
       store.clear();

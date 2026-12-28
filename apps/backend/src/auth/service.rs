@@ -16,7 +16,11 @@ use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
 use crate::{
-    auth::{PrincipalKind, repository},
+    auth::{
+        PrincipalKind,
+        recovery::{self, RecoveryKeyMaterial},
+        repository,
+    },
     db::Database,
     deks,
     entities::{deks as deks_entity, prelude::*, session_handovers, users},
@@ -77,6 +81,9 @@ pub struct RotatePasswordCommand {
     /// New pins (made with the new crypt key) for the api users the owner
     /// still trusts; any other api user loses its pin.
     pub api_user_pins: Vec<ApiUserPinCommand>,
+    /// The recovery phrase's seals for the new crypt key; required if the
+    /// account has a phrase.
+    pub recovery: Option<RecoveryKeyMaterial>,
 }
 
 pub struct ResourceWrappedDekCommand {
@@ -200,7 +207,7 @@ pub struct AuthenticatedUser {
 
 #[derive(Clone)]
 pub struct AuthService {
-    db: Database,
+    pub(super) db: Database,
     jwt_secret: String,
     access_ttl_minutes: i64,
     refresh_ttl_minutes: i64,
@@ -561,6 +568,8 @@ impl AuthService {
             .map_err(|e| AppError::Database(e.into()))?
             .ok_or_else(|| AppError::Auth("invalid bearer token".to_string()))?;
         assert_auth_key_matches(&command.current_auth_key, &user.auth_key_hash)?;
+
+        recovery::reseal_for_rotation(&transaction, owner_id, command.recovery).await?;
 
         let existing_keks = repository::list_kek_metadata_for_user(&transaction, owner_id).await?;
         if existing_keks
@@ -1067,7 +1076,7 @@ impl AuthService {
             .await
     }
 
-    async fn build_auth_session(
+    pub(super) async fn build_auth_session(
         &self,
         owner_user: &users::Model,
         current_principal: repository::PrincipalRecord,
@@ -1184,7 +1193,7 @@ where
     Ok(())
 }
 
-fn normalize_email(email: &str) -> Result<String> {
+pub(super) fn normalize_email(email: &str) -> Result<String> {
     let normalized = email.trim().to_ascii_lowercase();
     if normalized.is_empty() || !normalized.contains('@') {
         return Err(AppError::Validation(
@@ -1207,7 +1216,7 @@ fn normalize_username(username: &str) -> Result<String> {
     Ok(normalized)
 }
 
-fn validate_auth_key(auth_key: &str) -> Result<()> {
+pub(super) fn validate_auth_key(auth_key: &str) -> Result<()> {
     if auth_key.trim().len() < 32 {
         return Err(AppError::Validation(
             "authKey must be a non-empty derived key string".to_string(),
@@ -1217,7 +1226,7 @@ fn validate_auth_key(auth_key: &str) -> Result<()> {
     Ok(())
 }
 
-fn assert_auth_key_matches(auth_key: &str, auth_key_hash: &str) -> Result<()> {
+pub(super) fn assert_auth_key_matches(auth_key: &str, auth_key_hash: &str) -> Result<()> {
     let supplied_hash = hash_auth_key(auth_key);
     if supplied_hash
         .as_bytes()
@@ -1315,7 +1324,7 @@ fn decoy_salt(server_secret: &str, email: &str) -> String {
     hex::encode(&digest[..16])
 }
 
-fn hash_auth_key(auth_key: &str) -> String {
+pub(super) fn hash_auth_key(auth_key: &str) -> String {
     hex::encode(Sha512::digest(auth_key.as_bytes()))
 }
 
@@ -1349,7 +1358,7 @@ fn map_linked_principal(
     })
 }
 
-fn require_user_principal(authenticated_user: &AuthenticatedUser) -> Result<()> {
+pub(super) fn require_user_principal(authenticated_user: &AuthenticatedUser) -> Result<()> {
     if authenticated_user.principal_kind != PrincipalKind::User {
         return Err(AppError::Validation(
             "this action requires a primary user session".to_string(),

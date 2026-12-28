@@ -938,7 +938,7 @@ export function CalendarMain({
   return (
     <div className={`flex w-full h-full overflow-hidden ${className}`}>
       {/* Mobile Layout */}
-      <div className="md:hidden w-full flex flex-col h-screen">
+      <div className="md:hidden w-full flex flex-col h-full">
         {/* Mobile Header */}
         <div className="border-b p-4 flex-shrink-0">
           <CalendarHeaderMobile

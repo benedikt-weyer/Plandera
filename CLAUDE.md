@@ -82,8 +82,13 @@ both are listed in `transpilePackages` in `apps/frontend/next.config.ts` because
   **API users** (`api_users` table: secondary principals with their own KEK, granted access to a record by
   re-wrapping its DEK with `rewrapDekForRecipient`).
 - **Session**: the `cryptKey` is cached in localStorage (`storeCryptKey` / `getStoredCryptKey`, 30 days; never in
-  a cookie, which would reach the frontend server). When it is gone or expired the app signs out. Losing the password means losing the data; there is
-  no server-side recovery.
+  a cookie, which would reach the frontend server). When it is gone or expired the app signs out.
+- **Recovery phrase** (optional, `utils/cryptography/recovery.ts`, backend `auth/recovery.rs`): 16 random bytes
+  shown as 12 BIP39 words. `auth.recovery_keys` holds a hash of the auth key derived from it, the `cryptKey` sealed
+  with it, and the phrase's key sealed with the `cryptKey`. `/forgot-password` exchanges it for a session
+  (`/api/auth/recovery/open`) and then runs the normal password change. Every password change, `upgradeKdf`
+  included, reseals it for the new `cryptKey`; `rotate-password` refuses a request without the new seals. Without the
+  password and the phrase the data is lost; the server can open nothing.
 
 `encryptBlobWithPassword` / `decryptBlobWithPassword` in the same file are unrelated to account E2EE: plain
 Web Crypto PBKDF2 + AES-GCM for password-protected export files.

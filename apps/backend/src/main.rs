@@ -81,6 +81,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/auth/handover/redeem",
             post(crate::handlers::auth::redeem_handover),
         )
+        .route(
+            "/api/auth/recovery/open",
+            post(crate::handlers::auth::open_recovery),
+        )
         // Authenticated with INTERNAL_API_TOKEN, not a user session.
         .route(
             "/api/internal/entitlements/{user_id}",
@@ -120,6 +124,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .layer(axum::extract::DefaultBodyLimit::max(
                     ROTATE_PASSWORD_BODY_LIMIT,
                 )),
+        )
+        .route(
+            "/api/auth/recovery",
+            get(crate::handlers::auth::get_recovery_key)
+                .put(crate::handlers::auth::set_recovery_key),
+        )
+        .route(
+            "/api/auth/recovery/remove",
+            post(crate::handlers::auth::remove_recovery_key),
         )
         .route(
             "/api/auth/api-users/{id}/pin",

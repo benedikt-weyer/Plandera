@@ -58,6 +58,7 @@ const USER_SETTINGS_ID = 'current';
 const OWNER_META_KEY = 'owner';
 /** How often to retry while writes are waiting and the server does not answer. */
 const RETRY_INTERVAL_MS = 30_000;
+const RECOVERY_UNSUPPORTED = 'Recovery phrases are not supported by this backend';
 
 export type OfflineSyncStatus = {
   /** False after a request found the server unreachable, until one succeeds again. */
@@ -674,7 +675,33 @@ export class OfflineBackendImpl implements BackendInterface {
       }
       return result;
     },
-    resetPasswordForEmail: (request) => this.remote.auth.resetPasswordForEmail(request),
+    getRecoveryStatus: async () => this.remote.auth.getRecoveryStatus?.() ?? null,
+    setRecoveryKey: async (password, recoveryKey) =>
+      this.remote.auth.setRecoveryKey?.(password, recoveryKey) ?? { error: RECOVERY_UNSUPPORTED },
+    revealRecoveryKey: async (password) =>
+      this.remote.auth.revealRecoveryKey?.(password) ?? { recoveryKey: null, error: RECOVERY_UNSUPPORTED },
+    removeRecoveryKey: async (password) =>
+      this.remote.auth.removeRecoveryKey?.(password) ?? { error: RECOVERY_UNSUPPORTED },
+    recoverAccount: async (request) => {
+      if (!this.remote.auth.recoverAccount) {
+        return { error: RECOVERY_UNSUPPORTED };
+      }
+      const result = await this.remote.auth.recoverAccount({
+        ...request,
+        // As at sign-in: changes queued from an earlier visit are encrypted
+        // for the old key, which the server refuses after the change.
+        beforePasswordChange: async () => {
+          this.ownerChecked = null;
+          this.markOnline();
+          await this.sync();
+          if (await this.store.hasPendingOperations()) {
+            throw new Error('Some changes are not saved to the server yet. Go online and try again.');
+          }
+        },
+      });
+      this.ownerChecked = null;
+      return result;
+    },
     onAuthStateChange: (callback) => this.remote.auth.onAuthStateChange(callback),
     refreshLinkedPrincipals: async () => this.remote.auth.refreshLinkedPrincipals?.() ?? [],
     upgradeKdf: async (password) => this.remote.auth.upgradeKdf?.(password) ?? { upgraded: false, error: null },

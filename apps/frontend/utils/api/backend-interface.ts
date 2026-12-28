@@ -10,7 +10,9 @@ import {
   AuthResponse,
   SignUpRequest,
   SignInRequest,
-  ResetPasswordRequest,
+  RecoverAccountRequest,
+  RecoverAccountResponse,
+  RecoveryStatus,
   UpdatePasswordRequest,
   CanDoItemEncrypted,
   CreateCanDoItemRequest,
@@ -81,10 +83,19 @@ export interface BackendInterface {
     /** Moves the account to the latest password settings, keeping the password (see RustBackendImpl). */
     upgradeKdf?(password: string): Promise<{ upgraded: boolean; error: string | null }>;
 
-    /**
-     * Send a password reset email
-     */
-    resetPasswordForEmail(request: ResetPasswordRequest): Promise<{ error: string | null }>;
+    /** The account's recovery phrase, or null without one. Throws if the server cannot be asked. */
+    getRecoveryStatus?(): Promise<RecoveryStatus | null>;
+
+    /** Sets or replaces the recovery phrase. Needs the password. */
+    setRecoveryKey?(password: string, recoveryKey: Uint8Array): Promise<{ error: string | null }>;
+
+    /** The recovery key, to show the phrase again. Needs the password. */
+    revealRecoveryKey?(password: string): Promise<{ recoveryKey: Uint8Array | null; error: string | null }>;
+
+    removeRecoveryKey?(password: string): Promise<{ error: string | null }>;
+
+    /** Signs in with the recovery phrase instead of the password, and sets a new password. */
+    recoverAccount?(request: RecoverAccountRequest): Promise<RecoverAccountResponse>;
 
     /**
      * Listen for authentication state changes

@@ -18,6 +18,7 @@ pub mod m20261218_000015_create_entitlements_table;
 pub mod m20261219_000016_create_plan_settings_table;
 pub mod m20261220_000017_add_session_version_and_api_user_pins;
 pub mod m20261221_000018_add_users_kdf_version;
+pub mod m20261228_000019_create_recovery_keys_table;
 
 pub struct Migrator;
 
@@ -43,6 +44,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261219_000016_create_plan_settings_table::Migration),
             Box::new(m20261220_000017_add_session_version_and_api_user_pins::Migration),
             Box::new(m20261221_000018_add_users_kdf_version::Migration),
+            Box::new(m20261228_000019_create_recovery_keys_table::Migration),
         ]
     }
 }

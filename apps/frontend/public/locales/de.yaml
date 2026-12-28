@@ -492,3 +492,52 @@ reminders:
   due: "Fällig: {when}"
   several: "{count} Erinnerungen"
   more: "und {count} weitere"
+
+recovery:
+  title: Wiederherstellungsphrase
+  description: "12 Wörter, mit denen Sie ein neues Passwort setzen können, wenn Sie Ihres vergessen. Ohne sie sind Ihre Einträge bei einem vergessenen Passwort verloren: Sie sind verschlüsselt, und auch wir können sie nicht öffnen."
+  notice: "Ohne Wiederherstellungsphrase sind Ihre Einträge verloren, wenn Sie Ihr Passwort vergessen."
+  create: Wiederherstellungsphrase erstellen
+  writeDown: "Schreiben Sie diese 12 englischen Wörter in dieser Reihenfolge auf oder drucken Sie sie aus, und bewahren Sie sie sicher auf. Wer sie und Ihre E-Mail-Adresse hat, kann Ihr Konto öffnen."
+  onlyPlandera: "Die Wörter gelten nur für dieses Plandera-Konto. Niemand von Plandera wird Sie je danach fragen."
+  written: Ich habe sie aufgeschrieben
+  check: "Damit nichts fehlt, geben Sie bitte diese Wörter aus Ihrer Phrase ein:"
+  wordNumber: "Wort {number}"
+  wordsDoNotMatch: "Das sind nicht die richtigen Wörter. Vergleichen Sie sie mit Ihrer Notiz."
+  showWords: Wörter noch einmal zeigen
+  finish: Phrase speichern
+  later: Später erledigen
+  saveFailed: "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal."
+  saved: Wiederherstellungsphrase gespeichert
+  copy: Kopieren
+  copied: Wörter kopiert
+  copyFailed: Kopieren hat nicht geklappt
+  download: Als Datei speichern
+  print: Drucken
+  sheetTitle: Plandera-Wiederherstellungsphrase
+  sheetHint: "Wenn Sie Ihr Passwort vergessen, geben Sie auf {url} Ihre E-Mail-Adresse und diese Wörter ein. Bewahren Sie dieses Blatt sicher auf."
+  enterPassword: Zum Fortfahren Passwort eingeben
+  checking: Wird geprüft...
+  none: Sie haben noch keine Wiederherstellungsphrase.
+  since: "Sie haben seit dem {date} eine Wiederherstellungsphrase."
+  show: Wörter zeigen
+  replace: Neue erstellen
+  replaceHint: "Die alten Wörter gelten nicht mehr, sobald Sie die neuen gespeichert haben."
+  remove: Entfernen
+  removeHint: "Danach kann niemand Ihre Einträge wiederherstellen, wenn Sie Ihr Passwort vergessen."
+  removed: Wiederherstellungsphrase entfernt
+  forgotTitle: Passwort vergessen?
+  forgotDescription: "Mit Ihrer Wiederherstellungsphrase können Sie ein neues Passwort setzen und behalten alle Einträge. Ihre anderen Geräte werden abgemeldet."
+  noWalletPhrase: "Geben Sie hier nur die Wörter von Plandera ein, nie die Phrase einer Krypto-Wallet."
+  newPassword: Neues Passwort
+  repeatPassword: Neues Passwort wiederholen
+  setNewPassword: Neues Passwort setzen
+  recovering: Neues Passwort wird gesetzt...
+  unknownWords: "Nicht in der Wortliste: {words}"
+  wordCount: "{count} von {total} Wörtern"
+  invalidPhrase: "Das ist keine vollständige Wiederherstellungsphrase. Prüfen Sie Schreibweise und Reihenfolge aller 12 Wörter."
+  notRecognized: "Die E-Mail-Adresse oder die Wiederherstellungsphrase stimmt nicht."
+  passwordTooShort: "Das neue Passwort braucht mindestens {count} Zeichen."
+  passwordsDiffer: Die beiden Passwörter sind nicht gleich.
+  recovered: "Ihr neues Passwort ist gesetzt. Sie können jetzt eine neue Wiederherstellungsphrase erstellen; bis Sie sie speichern, gelten die alten Wörter weiter."
+  noPhrase: "Keine Wiederherstellungsphrase? Dann lassen sich die Einträge nicht wiederherstellen. Wenn Sie auf einem anderen Gerät noch angemeldet sind, exportieren Sie dort Ihre Daten."

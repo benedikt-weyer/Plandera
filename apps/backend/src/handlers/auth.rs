@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::{
     auth::{
         AuthenticatedUser, PrincipalKind,
+        recovery::{RecoveryKeyMaterial, RecoveryStatus},
         service::{
             ApiUserLoginCommand, ApiUserPinCommand, ApiUserRecord, AuthSession,
             CreateApiUserCommand, KekMetadata, KekMigrationStatus, LinkedPrincipal, LoginCommand,
@@ -59,7 +60,7 @@ pub struct RefreshRequest {
     pub refresh_token: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RotatePasswordRequest {
     pub current_auth_key: String,
@@ -71,6 +72,8 @@ pub struct RotatePasswordRequest {
     pub rewrapped_deks: Vec<ResourceWrappedDekEntry>,
     #[serde(default)]
     pub api_user_pins: Vec<ApiUserPinEntry>,
+    #[serde(default)]
+    pub recovery: Option<RecoveryKeyEntry>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -78,6 +81,69 @@ pub struct RotatePasswordRequest {
 pub struct ResourceWrappedDekEntry {
     pub resource_id: Uuid,
     pub wrapped_dek: WrappedDekPayload,
+}
+
+/// Not `Debug`: the auth key must not end up in a log.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryKeyEntry {
+    pub auth_key: String,
+    pub sealed_crypt_key: String,
+    pub sealed_recovery_key: String,
+}
+
+impl From<RecoveryKeyEntry> for RecoveryKeyMaterial {
+    fn from(value: RecoveryKeyEntry) -> Self {
+        Self {
+            auth_key: value.auth_key,
+            sealed_crypt_key: value.sealed_crypt_key,
+            sealed_recovery_key: value.sealed_recovery_key,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetRecoveryKeyRequest {
+    pub current_auth_key: String,
+    #[serde(flatten)]
+    pub recovery: RecoveryKeyEntry,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveRecoveryKeyRequest {
+    pub current_auth_key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenRecoveryRequest {
+    pub email: String,
+    pub auth_key: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryStatusResponse {
+    pub created_at: String,
+    pub sealed_recovery_key: String,
+}
+
+impl From<RecoveryStatus> for RecoveryStatusResponse {
+    fn from(value: RecoveryStatus) -> Self {
+        Self {
+            created_at: value.created_at,
+            sealed_recovery_key: value.sealed_recovery_key,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedRecoveryResponse {
+    pub session: AuthSessionResponse,
+    pub sealed_crypt_key: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -497,6 +563,7 @@ pub async fn rotate_password(
                         kek_pin_hex: pin.kek_pin_hex,
                     })
                     .collect(),
+                recovery: request.recovery.map(Into::into),
             },
         ),
     )
@@ -514,6 +581,84 @@ pub async fn rotate_password(
         session.into(),
         "Password updated",
     )))
+}
+
+/// `GET /api/auth/recovery`: the account's recovery phrase, null without one.
+pub async fn get_recovery_key(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+) -> Result<Json<ApiResponse<Option<RecoveryStatusResponse>>>> {
+    let status = app_state
+        .auth_service
+        .recovery_status(&authenticated_user)
+        .await?;
+    Ok(Json(ApiResponse::new(status.map(Into::into))))
+}
+
+/// `PUT /api/auth/recovery`: sets or replaces the recovery phrase.
+pub async fn set_recovery_key(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+    ip: ClientIp,
+    Json(request): Json<SetRecoveryKeyRequest>,
+) -> Result<Json<ApiResponse<RecoveryStatusResponse>>> {
+    let account = format!("rotate:{}", authenticated_user.owner_user_id);
+    let status = with_failure_limit(
+        &app_state.rate_limiter,
+        &ip.0,
+        &account,
+        app_state.auth_service.set_recovery_key(
+            &authenticated_user,
+            &request.current_auth_key,
+            request.recovery.into(),
+        ),
+    )
+    .await?;
+    Ok(Json(ApiResponse::new(status.into())))
+}
+
+/// `POST /api/auth/recovery/remove`: the account has no recovery phrase any more.
+pub async fn remove_recovery_key(
+    State(app_state): State<AppState>,
+    authenticated_user: AuthenticatedUser,
+    ip: ClientIp,
+    Json(request): Json<RemoveRecoveryKeyRequest>,
+) -> Result<Json<ApiResponse<()>>> {
+    let account = format!("rotate:{}", authenticated_user.owner_user_id);
+    with_failure_limit(
+        &app_state.rate_limiter,
+        &ip.0,
+        &account,
+        app_state
+            .auth_service
+            .remove_recovery_key(&authenticated_user, &request.current_auth_key),
+    )
+    .await?;
+    Ok(Json(ApiResponse::new(())))
+}
+
+/// `POST /api/auth/recovery/open`: signs in with the recovery phrase's auth
+/// key and hands out the sealed crypt key (see `auth::recovery`).
+pub async fn open_recovery(
+    State(app_state): State<AppState>,
+    ip: ClientIp,
+    Json(request): Json<OpenRecoveryRequest>,
+) -> Result<Json<ApiResponse<OpenedRecoveryResponse>>> {
+    limit_sign_in_requests(&app_state, &ip)?;
+    let account = format!("recovery:{}", request.email.trim().to_ascii_lowercase());
+    let opened = with_failure_limit(
+        &app_state.rate_limiter,
+        &ip.0,
+        &account,
+        app_state
+            .auth_service
+            .open_recovery(&request.email, &request.auth_key),
+    )
+    .await?;
+    Ok(Json(ApiResponse::new(OpenedRecoveryResponse {
+        session: opened.session.into(),
+        sealed_crypt_key: opened.sealed_crypt_key,
+    })))
 }
 
 /// `GET /api/auth/owner-deks`: every wrapped DEK of the owner.

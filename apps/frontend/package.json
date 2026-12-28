@@ -28,6 +28,7 @@
     "@e2ee-lib/e2ee-auth": "0.2.0",
     "@e2ee-lib/offline-provider": "0.3.1",
     "@e2ee-lib/oqs-kek": "0.2.0",
+    "@scure/bip39": "2.2.0",
     "autoprefixer": "10.4.20",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",

@@ -492,3 +492,52 @@ reminders:
   due: "Vence: {when}"
   several: "{count} recordatorios"
   more: "y {count} más"
+
+recovery:
+  title: Frase de recuperación
+  description: "12 palabras que le permiten establecer una nueva contraseña si olvida la suya. Sin ellas, olvidar la contraseña significa perder sus entradas: están cifradas y nosotros tampoco podemos abrirlas."
+  notice: "Sin una frase de recuperación, perderá sus entradas si olvida su contraseña."
+  create: Crear frase de recuperación
+  writeDown: "Anote estas 12 palabras en inglés en este orden, o imprímalas, y guárdelas en un lugar seguro. Quien las tenga junto con su correo electrónico puede abrir su cuenta."
+  onlyPlandera: "Las palabras son solo para esta cuenta de Plandera. Nadie de Plandera se las pedirá nunca."
+  written: Ya las he anotado
+  check: "Para comprobar que no falta nada, introduzca estas palabras de su frase:"
+  wordNumber: "Palabra {number}"
+  wordsDoNotMatch: "Estas no son las palabras correctas. Compárelas con lo que anotó."
+  showWords: Mostrar las palabras otra vez
+  finish: Guardar la frase
+  later: Hacerlo más tarde
+  saveFailed: "No ha funcionado. Inténtelo de nuevo."
+  saved: Frase de recuperación guardada
+  copy: Copiar
+  copied: Palabras copiadas
+  copyFailed: No se ha podido copiar
+  download: Guardar como archivo
+  print: Imprimir
+  sheetTitle: Frase de recuperación de Plandera
+  sheetHint: "Si olvida su contraseña, introduzca su correo electrónico y estas palabras en {url}. Guarde esta hoja en un lugar seguro."
+  enterPassword: Introduzca su contraseña para continuar
+  checking: Comprobando...
+  none: Todavía no tiene una frase de recuperación.
+  since: "Tiene una frase de recuperación desde el {date}."
+  show: Mostrar las palabras
+  replace: Crear una nueva
+  replaceHint: "Las palabras antiguas dejarán de funcionar cuando guarde las nuevas."
+  remove: Eliminar
+  removeHint: "Después, nadie podrá recuperar sus entradas si olvida su contraseña."
+  removed: Frase de recuperación eliminada
+  forgotTitle: ¿Ha olvidado su contraseña?
+  forgotDescription: "Con su frase de recuperación puede establecer una nueva contraseña y conservar todas sus entradas. Se cerrará la sesión en sus otros dispositivos."
+  noWalletPhrase: "Introduzca aquí solo las palabras de Plandera, nunca la frase de una cartera de criptomonedas."
+  newPassword: Nueva contraseña
+  repeatPassword: Repita la nueva contraseña
+  setNewPassword: Establecer nueva contraseña
+  recovering: Estableciendo la nueva contraseña...
+  unknownWords: "No están en la lista de palabras: {words}"
+  wordCount: "{count} de {total} palabras"
+  invalidPhrase: "Esta no es una frase de recuperación completa. Revise la ortografía y el orden de las 12 palabras."
+  notRecognized: "El correo electrónico o la frase de recuperación no son correctos."
+  passwordTooShort: "La nueva contraseña necesita al menos {count} caracteres."
+  passwordsDiffer: Las dos contraseñas no son iguales.
+  recovered: "Su nueva contraseña está establecida. Ahora puede crear una nueva frase de recuperación; hasta que la guarde, las palabras antiguas seguirán funcionando."
+  noPhrase: "¿No tiene frase de recuperación? Entonces las entradas no se pueden recuperar. Si todavía tiene la sesión abierta en otro dispositivo, exporte sus datos allí."

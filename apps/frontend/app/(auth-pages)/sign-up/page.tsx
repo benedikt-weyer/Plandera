@@ -4,6 +4,7 @@ import { signUpClient } from "@/utils/auth/auth-client";
 import { FormMessage as AuthFormMessage, Message } from "@/components/auth/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Input } from "@/components/ui/input";
+import { RecoverySetup } from "@/components/auth/recovery-setup";
 import Link from "next/link";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -27,6 +28,8 @@ type SignUpFormValues = z.infer<typeof signUpSchema>;
 function SignUpForm() {
   const searchParams = useSearchParams();
   const [message, setMessage] = useState<Message | null>(null);
+  /** Set once the account exists: its password, to save the recovery phrase with. */
+  const [newPassword, setNewPassword] = useState<string | null>(null);
 
   // Initialize react-hook-form with zod validation
   const form = useForm<SignUpFormValues>({
@@ -61,12 +64,19 @@ function SignUpForm() {
     if (result.error) {
       setMessage({ error: result.error });
     } else if (result.success) {
-      setMessage({ success: result.success });
-      // Already signed in by signUpClient; a full navigation (as on sign-in)
-      // lets the app pick up the new session.
-      window.location.href = '/';
+      setNewPassword(values.password);
     }
   };
+
+  // Already signed in by signUpClient; a full navigation (as on sign-in)
+  // lets the app pick up the new session.
+  const openApp = () => {
+    window.location.href = '/';
+  };
+
+  if (newPassword !== null) {
+    return <RecoverySetup password={newPassword} onDone={openApp} onSkip={openApp} />;
+  }
 
   return (
     <Form {...form}>

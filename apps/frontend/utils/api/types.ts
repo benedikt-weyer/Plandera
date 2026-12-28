@@ -77,9 +77,24 @@ export interface SignInRequest {
   password: string;
 }
 
-export interface ResetPasswordRequest {
+/** The account's recovery phrase, as the server knows it. */
+export interface RecoveryStatus {
+  createdAt: string;
+}
+
+export interface RecoverAccountRequest {
   email: string;
-  redirectTo?: string;
+  /** From the recovery phrase (see utils/cryptography/recovery-phrase.ts). */
+  recoveryKey: Uint8Array;
+  newPassword: string;
+  /** Runs once signed in, while the account still has its old key. */
+  beforePasswordChange?: () => Promise<void>;
+}
+
+export interface RecoverAccountResponse {
+  error: string | null;
+  /** The email address or the phrase is wrong (the server does not say which). */
+  notRecognized?: boolean;
 }
 
 export interface UpdatePasswordRequest {

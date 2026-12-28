@@ -136,6 +136,7 @@ JWT_SECRET=your-super-secret-jwt-token-with-at-least-32-characters-long
 - **End-to-End Encryption**: Every record is encrypted client-side with its own random data key (XSalsa20-Poly1305)
 - **Post-Quantum Key Wrapping**: Each record's data key is wrapped with ML-KEM-768 for every principal allowed to read it (the user and any API users they grant access)
 - **Password Never Sent**: Keys are derived from the password in the browser with Argon2id; the server only checks a derived auth key
+- **Recovery Phrase**: 12 words, made in the browser, that let a user set a new password without losing data; the server cannot open anything with what it stores
 - **Zero Knowledge**: Server never has access to unencrypted user data
 - **JWT Authentication**: Secure token-based authentication
 - **Row Level Security**: Application-level data isolation

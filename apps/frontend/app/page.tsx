@@ -1540,7 +1540,7 @@ export default function SchedulerPage() {
   return (
     <AuthGuard>
       <FlexyDNDProvider>
-        <div className="fixed top-16 left-0 right-0 bottom-0 overflow-hidden">
+        <div className="fixed top-[calc(4rem+var(--notices-height,0px))] left-0 right-0 bottom-0 overflow-hidden">
           <ErrorProvider>
             <SchedulerPageContent />
           </ErrorProvider>

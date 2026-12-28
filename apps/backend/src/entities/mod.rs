@@ -9,6 +9,7 @@ pub mod kek_metadata;
 pub mod plan_settings;
 pub mod prelude;
 pub mod projects;
+pub mod recovery_keys;
 pub mod session_handovers;
 pub mod user_settings;
 pub mod users;

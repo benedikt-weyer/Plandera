@@ -9,7 +9,7 @@ module.exports = {
   testPathIgnorePatterns: ['<rootDir>/node_modules/'],
   // @e2ee-lib packages ship raw .ts as their package "main", so ts-jest has
   // to be allowed to transform them even though they live in node_modules.
-  transformIgnorePatterns: ['/node_modules/(?!.*(@e2ee-lib|@noble))'],
+  transformIgnorePatterns: ['/node_modules/(?!.*(@e2ee-lib|@noble|@scure))'],
   transform: {
     '^.+\\.(ts|tsx|js|mjs)$': ['ts-jest', {
       tsconfig: {

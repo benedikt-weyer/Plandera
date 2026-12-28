@@ -22,6 +22,13 @@ import {
 } from '../cryptography/encryption';
 import { deriveAccountCredentials, LATEST_KDF_VERSION } from '../cryptography/kdf';
 import {
+  deriveRecoveryAuthKey,
+  openSealedCryptKey,
+  openSealedRecoveryKey,
+  sealForRecovery,
+  type RecoveryKeyMaterial,
+} from '../cryptography/recovery';
+import {
   AuthUser,
   AuthSession,
   AuthResponse,
@@ -33,7 +40,9 @@ import {
   WrappedDekPayload,
   SignUpRequest,
   SignInRequest,
-  ResetPasswordRequest,
+  RecoverAccountRequest,
+  RecoverAccountResponse,
+  RecoveryStatus,
   UpdatePasswordRequest,
   CanDoItemEncrypted,
   CreateCanDoItemRequest,
@@ -761,7 +770,7 @@ class RustBackendImpl implements BackendInterface {
       if (!request.currentPassword) {
         return { error: 'Enter your current password.' };
       }
-      return this.rotateCredentials(request.currentPassword, request.password);
+      return this.changeCredentials(request.currentPassword, request.password);
     },
 
     /**
@@ -780,14 +789,96 @@ class RustBackendImpl implements BackendInterface {
       if (kdfVersion >= LATEST_KDF_VERSION) {
         return { upgraded: false, error: null };
       }
-      const { error } = await this.rotateCredentials(password, password);
+      const { error } = await this.changeCredentials(password, password);
       return { upgraded: !error, error };
     },
 
-    resetPasswordForEmail: async (_request: ResetPasswordRequest): Promise<{ error: string | null }> => {
-      // Zero-knowledge accounts have no server-recoverable password: losing
-      // the master password means losing access. Nothing to send here.
-      return { error: 'Password reset is not available — the master password cannot be recovered.' };
+    getRecoveryStatus: async (): Promise<RecoveryStatus | null> => this.fetchRecovery(),
+
+    setRecoveryKey: async (password: string, recoveryKey: Uint8Array): Promise<{ error: string | null }> => {
+      try {
+        const current = await this.checkCurrentPassword(password);
+        await this.makeRequest('/api/auth/recovery', {
+          method: 'PUT',
+          body: JSON.stringify({
+            currentAuthKey: current.authKey,
+            ...(await sealForRecovery(recoveryKey, current.cryptKey)),
+          }),
+        });
+        return { error: null };
+      } catch (error) {
+        return { error: error instanceof Error ? error.message : 'Saving the recovery phrase failed' };
+      }
+    },
+
+    revealRecoveryKey: async (password: string): Promise<{ recoveryKey: Uint8Array | null; error: string | null }> => {
+      try {
+        const current = await this.checkCurrentPassword(password);
+        const recovery = await this.fetchRecovery();
+        return {
+          recoveryKey: recovery && (await openSealedRecoveryKey(recovery.sealedRecoveryKey, current.cryptKey)),
+          error: null,
+        };
+      } catch (error) {
+        return { recoveryKey: null, error: error instanceof Error ? error.message : 'Reading the recovery phrase failed' };
+      }
+    },
+
+    removeRecoveryKey: async (password: string): Promise<{ error: string | null }> => {
+      try {
+        const current = await this.checkCurrentPassword(password);
+        await this.makeRequest('/api/auth/recovery/remove', {
+          method: 'POST',
+          body: JSON.stringify({ currentAuthKey: current.authKey }),
+        });
+        return { error: null };
+      } catch (error) {
+        return { error: error instanceof Error ? error.message : 'Removing the recovery phrase failed' };
+      }
+    },
+
+    /**
+     * The phrase opens the account's crypt key; from there it is a normal
+     * password change, so all data stays readable. The phrase keeps working
+     * afterwards. If the change fails, this browser is signed out again: the
+     * user does not know the password that is still valid.
+     */
+    recoverAccount: async (request: RecoverAccountRequest): Promise<RecoverAccountResponse> => {
+      let opened: { session: AuthSessionApiShape; sealedCryptKey: string };
+      try {
+        const response = await this.makeRequest<{ data: typeof opened }>('/api/auth/recovery/open', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: request.email.trim(),
+            authKey: await deriveRecoveryAuthKey(request.recoveryKey),
+          }),
+        });
+        opened = response.data;
+      } catch (error) {
+        return {
+          error: error instanceof Error ? error.message : 'Recovering the account failed',
+          notRecognized: error instanceof ApiError && error.status === 401,
+        };
+      }
+
+      try {
+        const cryptKey = await openSealedCryptKey(opened.sealedCryptKey, request.recoveryKey);
+        const session = this.buildSession(opened.session);
+        this.storeAuthToken(session.access_token, session.refresh_token);
+        storeCryptKey(cryptKey);
+        this.storeSession(session);
+        await request.beforePasswordChange?.();
+
+        const { authKey } = await deriveApiTokenCredentials(cryptKeyToHex(cryptKey));
+        const { error } = await this.rotateCredentials({ authKey, cryptKey }, request.newPassword);
+        if (error) {
+          this.clearAuthToken();
+        }
+        return { error };
+      } catch (error) {
+        this.clearAuthToken();
+        return { error: error instanceof Error ? error.message : 'Recovering the account failed' };
+      }
     },
 
     onAuthStateChange: (callback: (event: string, session: AuthSession | null) => void) => {
@@ -828,21 +919,16 @@ class RustBackendImpl implements BackendInterface {
    * any point leaves the old password and every record as they were. Other
    * devices are signed out.
    */
-  private async rotateCredentials(currentPassword: string, newPassword: string): Promise<{ error: string | null }> {
+  private async rotateCredentials(
+    current: { authKey: string; cryptKey: CryptKey },
+    newPassword: string,
+  ): Promise<{ error: string | null }> {
     try {
       const session = this.readStoredSession();
       if (!session || session.currentPrincipal.kind !== 'user') {
         return { error: 'Not signed in' };
       }
-      const { saltHex, kdfVersion } = await this.fetchSalt(session.user.email);
-
-      // The keys are unwrapped with the key of the password just entered,
-      // not only the stored one, so a wrong current password stops here.
-      const current = await deriveAccountCredentials(session.user.email, currentPassword, saltHex, kdfVersion);
-      const storedCryptKey = getStoredCryptKey();
-      if (!storedCryptKey || cryptKeyToHex(storedCryptKey) !== cryptKeyToHex(current.cryptKey)) {
-        return { error: 'The current password is wrong.' };
-      }
+      const { saltHex } = await this.fetchSalt(session.user.email);
       // The new keys always use the latest password settings.
       const next = await deriveAccountCredentials(session.user.email, newPassword, saltHex, LATEST_KDF_VERSION);
       const nextKekPublicKey = await ownKekPublicKey(next.cryptKey);
@@ -863,6 +949,7 @@ class RustBackendImpl implements BackendInterface {
       let response: { data: AuthSessionApiShape } | null = null;
       for (let attempt = 1; !response; attempt += 1) {
         const rewrappedDeks = await this.rewrapOwnerDeks(current.cryptKey, ownerId, nextKekPublicKey, null);
+        const recovery = await this.resealRecovery(current.cryptKey, next.cryptKey);
         try {
           response = await this.makeRequest<{ data: AuthSessionApiShape }>('/api/auth/rotate-password', {
             method: 'POST',
@@ -873,10 +960,11 @@ class RustBackendImpl implements BackendInterface {
               kekPublicKey: nextKekPublicKey,
               rewrappedDeks,
               apiUserPins,
+              recovery,
             }),
           });
         } catch (error) {
-          // 409: a record changed while we rewrapped; fetch the keys again.
+          // 409: a record or the recovery phrase changed while we rewrapped; fetch the keys again.
           if (error instanceof ApiError && error.status === 409 && attempt < 3) continue;
           throw error;
         }
@@ -906,6 +994,50 @@ class RustBackendImpl implements BackendInterface {
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Failed to update password' };
     }
+  }
+
+  private async changeCredentials(currentPassword: string, newPassword: string): Promise<{ error: string | null }> {
+    try {
+      return await this.rotateCredentials(await this.checkCurrentPassword(currentPassword), newPassword);
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Failed to update password' };
+    }
+  }
+
+  /**
+   * The signed-in user's keys from the password just entered. Compared with
+   * the stored key, so a wrong password stops here; throws then.
+   */
+  private async checkCurrentPassword(password: string): Promise<{ authKey: string; cryptKey: CryptKey }> {
+    const session = this.readStoredSession();
+    if (!session || session.currentPrincipal.kind !== 'user') {
+      throw new Error('Not signed in');
+    }
+    const { saltHex, kdfVersion } = await this.fetchSalt(session.user.email);
+    const current = await deriveAccountCredentials(session.user.email, password, saltHex, kdfVersion);
+    const storedCryptKey = getStoredCryptKey();
+    if (!storedCryptKey || cryptKeyToHex(storedCryptKey) !== cryptKeyToHex(current.cryptKey)) {
+      throw new Error('The current password is wrong.');
+    }
+    return current;
+  }
+
+  /** The account's recovery phrase, or null without one. */
+  private async fetchRecovery(): Promise<(RecoveryStatus & { sealedRecoveryKey: string }) | null> {
+    const response = await this.makeRequest<{ data: (RecoveryStatus & { sealedRecoveryKey: string }) | null }>(
+      '/api/auth/recovery',
+    );
+    return response.data;
+  }
+
+  /** The recovery phrase's seals for the next crypt key, so that the same phrase opens it. */
+  private async resealRecovery(cryptKey: CryptKey, nextCryptKey: CryptKey): Promise<RecoveryKeyMaterial | null> {
+    const recovery = await this.fetchRecovery().catch((error: unknown) => {
+      // A server from before recovery phrases existed.
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
+    return recovery && sealForRecovery(await openSealedRecoveryKey(recovery.sealedRecoveryKey, cryptKey), nextCryptKey);
   }
 
   /** The account's salt and password settings version (1 from servers without versions). */

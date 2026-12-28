@@ -492,3 +492,52 @@ reminders:
   due: "Due: {when}"
   several: "{count} reminders"
   more: "and {count} more"
+
+recovery:
+  title: Recovery phrase
+  description: "12 words that let you set a new password if you forget yours. Without them, a forgotten password means your entries are lost: they are encrypted, and we cannot open them either."
+  notice: "Without a recovery phrase, you lose your entries if you forget your password."
+  create: Create recovery phrase
+  writeDown: "Write down these 12 words in this order, or print them, and keep them in a safe place. Anyone who has them and your email address can open your account."
+  onlyPlandera: "The words are only for this Plandera account. Nobody from Plandera will ever ask you for them."
+  written: I have written them down
+  check: "To make sure nothing is missing, enter these words from your phrase:"
+  wordNumber: "Word {number}"
+  wordsDoNotMatch: "These are not the right words. Compare them with what you wrote down."
+  showWords: Show the words again
+  finish: Save recovery phrase
+  later: Do this later
+  saveFailed: "That did not work. Please try again."
+  saved: Recovery phrase saved
+  copy: Copy
+  copied: Words copied
+  copyFailed: Copying did not work
+  download: Save as a file
+  print: Print
+  sheetTitle: Plandera recovery phrase
+  sheetHint: "If you forget your password, enter your email address and these words at {url}. Keep this page in a safe place."
+  enterPassword: Enter your password to continue
+  checking: Checking...
+  none: You have no recovery phrase yet.
+  since: "You have had a recovery phrase since {date}."
+  show: Show the words
+  replace: Create a new one
+  replaceHint: "The old words stop working once you have saved the new ones."
+  remove: Remove
+  removeHint: "After this, nobody can recover your entries if you forget your password."
+  removed: Recovery phrase removed
+  forgotTitle: Forgot your password?
+  forgotDescription: "With your recovery phrase, you can set a new password and keep all your entries. Your other devices are signed out."
+  noWalletPhrase: "Enter only the words from Plandera here, never the phrase of a crypto wallet."
+  newPassword: New password
+  repeatPassword: Repeat the new password
+  setNewPassword: Set new password
+  recovering: Setting the new password...
+  unknownWords: "Not on the word list: {words}"
+  wordCount: "{count} of {total} words"
+  invalidPhrase: "This is not a complete recovery phrase. Check the spelling and the order of all 12 words."
+  notRecognized: "The email address or the recovery phrase is wrong."
+  passwordTooShort: "The new password needs at least {count} characters."
+  passwordsDiffer: The two passwords are not the same.
+  recovered: "Your new password is set. You can now create a new recovery phrase; until you save it, the old words keep working."
+  noPhrase: "No recovery phrase? Then the entries cannot be recovered. If you are still signed in on another device, export your data there."

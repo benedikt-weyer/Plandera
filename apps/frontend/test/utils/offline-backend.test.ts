@@ -3,7 +3,7 @@ import { createMemoryOfflineRecordStore } from '@e2ee-lib/offline-provider/recor
 import { ApiError } from '@/utils/api/api-error';
 import type { BackendInterface } from '@/utils/api/backend-interface';
 import { OfflineBackendImpl, isOfflineError } from '@/utils/api/offline-backend-impl';
-import type { AuthSession, RealtimeMessage, WrappedDekPayload } from '@/utils/api/types';
+import type { AuthSession, RealtimeMessage, RecoverAccountRequest, WrappedDekPayload } from '@/utils/api/types';
 
 const OWNER = 'owner-1';
 const PRINCIPAL = 'principal-1';
@@ -342,6 +342,31 @@ describe('OfflineBackendImpl', () => {
 
     expect((await backend.auth.deleteAccount!()).error).toBeTruthy();
     expect((await backend.canDoList.getAll()).data).toHaveLength(1);
+  });
+
+  it('sends queued changes before a recovery changes the key, and stops if it cannot', async () => {
+    const { remote, backend } = setup();
+    const changed: string[] = [];
+    const recoverRemotely = async (request: RecoverAccountRequest) => {
+      try {
+        await request.beforePasswordChange?.();
+      } catch (error) {
+        return { error: (error as Error).message };
+      }
+      changed.push(`password after ${remote.tables.can_do_list.size} saved`);
+      return { error: null };
+    };
+    (backend as unknown as { remote: BackendInterface }).remote.auth.recoverAccount = recoverRemotely;
+    const request = { email: 'a@example.com', recoveryKey: new Uint8Array(16), newPassword: 'new' };
+
+    remote.online = false;
+    await backend.canDoList.create(payload('queued') as never);
+    expect((await backend.auth.recoverAccount!(request)).error).toMatch(/not saved/);
+    expect(changed).toEqual([]);
+
+    remote.online = true;
+    expect(await backend.auth.recoverAccount!(request)).toEqual({ error: null });
+    expect(changed).toEqual(['password after 1 saved']);
   });
 
   it('starts from an empty local copy when a different account signs in', async () => {
