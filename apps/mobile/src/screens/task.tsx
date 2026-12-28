@@ -8,6 +8,7 @@ import { formatDurationInput } from '@/utils/can-do-list/duration-input-parser';
 import { Choice, ChoiceSheet } from '../components/choose';
 import { DateTimeField } from '../components/date-time';
 import { attempt } from '../components/errors';
+import { ProjectChoice } from '../components/projects';
 import { Button, Field, Message, Page, TextField, Toggle } from '../components/ui';
 import { dayFromKey } from '../data/days';
 import { addTask, changeTask, removeTask, subtasksOf, useData } from '../data/store';
@@ -20,7 +21,7 @@ export function TaskScreen() {
   const { t } = useTexts();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, projects } = useData();
+  const { tasks } = useData();
   const [task] = useState(() => tasks.find((item) => item.id === id) ?? null);
   const [form, setForm] = useState(() => ({
     content: task?.content ?? '',
@@ -102,12 +103,7 @@ export function TaskScreen() {
         />
         {form.dueDate !== '' && <Button kind="link" label={t('mobile.removeDate')} onPress={() => change({ dueDate: '' })} />}
       </Field>
-      <Choice
-        label={t('tasks.project')}
-        options={[{ value: '', label: t('sidebar.inbox') }, ...projects.map((project) => ({ value: project.id, label: project.name, color: project.color }))]}
-        value={form.projectId}
-        onChange={(projectId) => change({ projectId })}
-      />
+      <ProjectChoice label={t('tasks.project')} value={form.projectId} onChange={(projectId) => change({ projectId })} />
       <Choice
         label={t('tasks.estimatedDuration')}
         options={[{ value: 0, label: t('mobile.notSet') }, ...durations.map((value) => ({ value, label: formatDurationInput(value) }))]}

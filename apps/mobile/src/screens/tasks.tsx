@@ -2,18 +2,20 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { isBefore, startOfDay } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { CanDoItemDecrypted } from '@/utils/api/types';
+import type { CanDoItemDecrypted, ProjectDecrypted } from '@/utils/api/types';
 import { formatDueDate } from '@/utils/can-do-list/due-date-utils';
 import { formatDurationInput } from '@/utils/can-do-list/duration-input-parser';
 import { calculatePriority } from '@/utils/can-do-list/priority-utils';
 import { getRecommendedTasks } from '@/utils/can-do-list/recommendation-utils';
 
 import { attempt } from '../components/errors';
+import { ProjectSheet } from '../components/projects';
 import { LoadingLine, OfflineLine, PlanLine } from '../components/status';
 import { IconButton, Txt } from '../components/ui';
+import { countOpenTasks, projectTree } from '../data/projects';
 import { addTask, completeTask, refresh, useData } from '../data/store';
 import { useTexts } from '../i18n/language';
 import { useColors } from '../theme/theme';
@@ -54,18 +56,28 @@ export function TasksScreen() {
   const [showsDone, setShowsDone] = useState(false);
   const [text, setText] = useState('');
 
-  const views = useMemo(
-    () => [
-      { value: 'my-day' as const, label: t('sidebar.myDay') },
-      { value: 'recommended' as const, label: t('sidebar.recommended') },
-      { value: 'all' as const, label: t('sidebar.allTasks') },
-      { value: 'inbox' as const, label: t('sidebar.inbox') },
-      ...projects.map((project) => ({ value: `project:${project.id}` as const, label: project.name, color: project.color })),
-    ],
-    [projects, t],
-  );
-  const shown = views.some(({ value }) => value === view) ? view : 'all';
-  const projectId = shown.startsWith('project:') ? shown.slice('project:'.length) : undefined;
+  const [picks, setPicks] = useState(false);
+
+  const tree = useMemo(() => projectTree(projects), [projects]);
+  const counts = useMemo(() => countOpenTasks(tasks, tree), [tasks, tree]);
+  const row = tree.rows.find(({ project }) => view === `project:${project.id}`);
+  const projectId = row?.project.id;
+  const shown = view.startsWith('project:') && !row ? 'all' : view;
+  const subprojects = useMemo(() => tree.rows.filter(({ project }) => projectId && tree.parents.get(project.id)?.at(-1) === projectId), [tree, projectId]);
+  const parentId = projectId && tree.parents.get(projectId)?.at(-1);
+
+  const views = useMemo(() => {
+    const openTasks = tasks.filter((task) => !task.completed);
+    return [
+      { value: 'my-day', label: t('sidebar.myDay'), icon: 'sunny-outline' as const, count: openTasks.filter((task) => task.my_day).length },
+      { value: 'recommended', label: t('sidebar.recommended'), icon: 'star-outline' as const },
+      { value: 'all', label: t('sidebar.allTasks'), icon: 'list-outline' as const, count: openTasks.length },
+      { value: 'inbox', label: t('sidebar.inbox'), icon: 'file-tray-outline' as const, count: openTasks.filter((task) => !task.project_id).length },
+    ];
+  }, [tasks, t]);
+  // Lists that go across projects say which one a to-do is in.
+  const showsProject = !projectId && shown !== 'inbox';
+  const title = row?.project.name ?? views.find(({ value }) => value === shown)?.label ?? '';
 
   const { open, done } = useMemo(() => {
     const inView = tasks.filter((task) => {
@@ -94,26 +106,32 @@ export function TasksScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-page">
-      <View className="min-h-14 flex-row items-center px-4">
-        <Txt accessibilityRole="header" className="flex-1 text-xl font-medium">{t('mobile.tasks')}</Txt>
+      <View className="min-h-14 flex-row items-center border-b border-line px-2">
+        {parentId && <IconButton name="arrow-back" label={t('mobile.toParentProject', { name: row?.path.at(-1) ?? '' })} onPress={() => choose(`project:${parentId}`)} />}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('mobile.chooseList', { name: title })}
+          onPress={() => setPicks(true)}
+          className="min-h-14 flex-1 justify-center rounded-block px-2 py-1.5 active:bg-sunk"
+        >
+          {row && row.path.length > 0 && <Txt numberOfLines={1} ellipsizeMode="head" className="text-sm text-ink-soft">{row.path.join(' / ')}</Txt>}
+          <View className="flex-row items-center gap-2">
+            {row?.project.color && <View className="h-3 w-3 rounded-full" style={{ backgroundColor: row.project.color }} />}
+            <Txt numberOfLines={1} className="shrink text-xl font-medium">{title}</Txt>
+            <Ionicons name="chevron-down" size={20} color={colors.inkSoft} />
+          </View>
+        </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0 border-b border-line" contentContainerClassName="gap-2 px-4 pb-3">
-        {views.map((item) => {
-          const isShown = item.value === shown;
-          return (
-            <Pressable
-              key={item.value}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isShown }}
-              onPress={() => choose(item.value)}
-              className={`min-h-11 flex-row items-center gap-2 rounded-block px-4 ${isShown ? 'bg-action' : 'bg-surface'}`}
-            >
-              {'color' in item && item.color && <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />}
-              <Txt className={isShown ? 'font-medium text-on-action' : ''}>{item.label}</Txt>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <ProjectSheet
+        title={t('mobile.lists')}
+        views={views}
+        tree={tree}
+        counts={counts}
+        value={shown}
+        visible={picks}
+        onChoose={(value) => choose(value as ListView)}
+        onClose={() => setPicks(false)}
+      />
       <LoadingLine />
       <OfflineLine />
       <PlanLine />
@@ -125,8 +143,22 @@ export function TasksScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="pb-4"
           refreshControl={<RefreshControl refreshing={refreshing && loaded} onRefresh={() => void refresh()} tintColor={colors.inkSoft} colors={[colors.action]} progressBackgroundColor={colors.surface} />}
+          ListHeaderComponent={
+            subprojects.length > 0 ? (
+              <View className="border-b-4 border-sunk">
+                {subprojects.map(({ project }) => (
+                  <Pressable key={project.id} accessibilityRole="button" onPress={() => choose(`project:${project.id}`)} className="min-h-12 flex-row items-center gap-3 px-5 active:bg-sunk">
+                    <View className="w-6 items-center"><View className="h-3 w-3 rounded-full bg-line-strong" style={project.color ? { backgroundColor: project.color } : undefined} /></View>
+                    <Txt numberOfLines={1} className="flex-1">{project.name}</Txt>
+                    <Txt className="text-sm text-ink-soft">{counts.get(project.id) ?? ''}</Txt>
+                    <Ionicons name="chevron-forward" size={18} color={colors.inkSoft} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null
+          }
           ListEmptyComponent={<Txt className="px-6 py-10 text-center text-ink-soft">{loaded ? t('mobile.nothingToDo') : ''}</Txt>}
-          renderItem={({ item }) => <TaskRow row={item} onOpen={() => router.push({ pathname: '/task', params: { id: item.task.id } })} />}
+          renderItem={({ item }) => <TaskRow row={item} project={showsProject ? projects.find(({ id }) => id === item.task.project_id) : undefined} onOpen={() => router.push({ pathname: '/task', params: { id: item.task.id } })} />}
           ListFooterComponent={
             done.length > 0 ? (
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: showsDone }} onPress={() => setShowsDone(!showsDone)} className="min-h-12 flex-row items-center gap-2 px-5">
@@ -156,7 +188,7 @@ export function TasksScreen() {
   );
 }
 
-function TaskRow({ row: { task, depth }, onOpen }: { readonly row: Row; readonly onOpen: () => void }) {
+function TaskRow({ row: { task, depth }, project, onOpen }: { readonly row: Row; readonly project?: ProjectDecrypted; readonly onOpen: () => void }) {
   const { t, locale } = useTexts();
   const priority = calculatePriority(task.impact, task.urgency);
   const due = task.due_date ? new Date(task.due_date) : null;
@@ -177,8 +209,14 @@ function TaskRow({ row: { task, depth }, onOpen }: { readonly row: Row; readonly
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityHint={t('tasks.editTask')} onPress={onOpen} className="min-h-14 flex-1 justify-center border-b border-line py-2.5 active:opacity-60">
         <Txt numberOfLines={3} className={task.completed ? 'text-ink-soft line-through' : ''}>{task.content}</Txt>
-        {(due || priority || task.duration_minutes) && (
+        {(project || due || priority || task.duration_minutes) && (
           <View className="mt-0.5 flex-row flex-wrap gap-x-4">
+            {project && (
+              <View className="max-w-full flex-row items-center gap-1.5">
+                <View className="h-2 w-2 rounded-full bg-line-strong" style={project.color ? { backgroundColor: project.color } : undefined} />
+                <Txt numberOfLines={1} className="shrink text-sm text-ink-soft">{project.name}</Txt>
+              </View>
+            )}
             {due && <Txt className={`text-sm ${isLate ? 'text-alert' : 'text-ink-soft'}`}>{formatDueDate(due, t, locale)}</Txt>}
             {task.duration_minutes ? <Txt className="text-sm text-ink-soft">{formatDurationInput(task.duration_minutes)}</Txt> : null}
             {priority ? <Txt className="text-sm text-ink-soft">{t('mobile.priorityShort', { value: priority })}</Txt> : null}
