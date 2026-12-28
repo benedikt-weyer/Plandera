@@ -23,6 +23,7 @@ Object.assign(globalThis, {
   document: { cookie: '' },
 });
 
+import { DecryptedBackendImpl } from '@/utils/api/decrypted-backend-impl';
 import RustBackendImpl from '@/utils/api/rust-backend-impl';
 import { deriveAccountCredentials, LATEST_KDF_VERSION } from '@/utils/cryptography/kdf';
 import {
@@ -496,6 +497,36 @@ run('auth and E2EE against a live backend', () => {
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
   }, 60_000);
+
+  it('changes only the fields it is given on a to-do, and clears those set to null', async () => {
+    const session = JSON.parse(store.get('auth_session')!);
+    const backend = new DecryptedBackendImpl(client, getStoredCryptKey()!, {
+      ownerUserId: session.user.id, current: session.currentPrincipal, linked: session.linkedPrincipals,
+    });
+    const create = async (content: string, extra = {}) => (await backend.canDoList.create({ content, ...extra })).data!;
+    const project = (await backend.projects.create({ name: 'Home', color: '#000000' })).data!;
+    const parent = await create('Parent');
+    const details = {
+      description: 'white', duration_minutes: 90, impact: 9, urgency: 2, due_date: '2026-12-31T08:00:00.000Z',
+      parent_task_id: parent.id, blocked_by: parent.id, project_id: project.id, allowed_weekdays: [1],
+    };
+    const { id } = await create('Paint', details);
+    const read = async () => (await backend.canDoList.getById(id)).data!;
+
+    await backend.canDoList.update({ id, my_day: true, duration_minutes: undefined });
+    expect(await read()).toMatchObject({ ...details, content: 'Paint', my_day: true });
+
+    const cleared = {
+      duration_minutes: null, impact: null, urgency: null, due_date: null,
+      parent_task_id: null, blocked_by: null, project_id: null, allowed_weekdays: null,
+    };
+    await backend.canDoList.update({ id, ...cleared });
+    const task = await read();
+    expect(task).toMatchObject({ content: 'Paint', description: 'white', my_day: true });
+    for (const field of Object.keys(cleared) as (keyof typeof cleared)[]) {
+      expect(task[field] ?? null).toBeNull();
+    }
+  });
 
   it('ends an api user\'s session as soon as it is deleted', async () => {
     const socket = await openSocket(apiUserToken);

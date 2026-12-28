@@ -138,8 +138,6 @@ describe('EditTaskDialog blocked-by picker', () => {
 
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    const args = onSave.mock.calls[0];
-    expect(args[0]).toBe('current');
-    expect(args[7]).toBe('c'); // blockedBy
+    expect(onSave).toHaveBeenCalledWith('current', { blocked_by: 'c' });
   });
 });

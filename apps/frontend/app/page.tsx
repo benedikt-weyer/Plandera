@@ -13,7 +13,7 @@ import {
   CanDoItemDecrypted,
   CountdownDecrypted,
   ProjectDecrypted,
-  TaskExecutionConstraints,
+  TaskChanges,
   RealtimeSubscription,
   RealtimeMessage,
 } from '@/utils/api/types';
@@ -282,13 +282,11 @@ function SchedulerPageContent() {
     }
   };
 
-  const handleUpdateTask = async (id: string, content: string, estimatedDuration?: number, projectId?: string, impact?: number, urgency?: number, dueDate?: Date, blockedBy?: string, myDay?: boolean, parentTaskId?: string, description?: string, executionConstraints?: TaskExecutionConstraints): Promise<boolean> => {
+  const handleUpdateTask = async (id: string, changes: TaskChanges): Promise<boolean> => {
     if (!canDoListPageService) return false;
 
     try {
-      const updatedTask = await canDoListPageService.updateTask(
-        id, content, estimatedDuration, projectId, impact, urgency, dueDate, blockedBy, myDay, parentTaskId, description, executionConstraints
-      );
+      const updatedTask = await canDoListPageService.updateTask(id, changes);
       setTasks(prev => prev.map(task => task.id === id ? updatedTask : task));
       return true;
     } catch (error) {
@@ -305,19 +303,7 @@ function SchedulerPageContent() {
       const task = tasks.find(t => t.id === taskId);
       if (!task) return;
       
-      // Update the task's project
-      const updatedTask = await canDoListPageService.updateTask(
-        taskId,
-        task.content,
-        task.duration_minutes,
-        projectId,
-        task.impact,
-        task.urgency,
-        task.due_date ? new Date(task.due_date) : undefined,
-        task.blocked_by,
-        task.my_day,
-        task.parent_task_id
-      );
+      const updatedTask = await canDoListPageService.updateTask(taskId, { project_id: projectId });
       
       setTasks(prev => prev.map(t => t.id === taskId ? updatedTask : t));
       
@@ -534,19 +520,7 @@ function SchedulerPageContent() {
   const handleToggleMyDay = async (id: string) => {
     const task = tasks.find(t => t.id === id);
     if (!task) return;
-    
-    const newMyDayStatus = !task.my_day;
-    await handleUpdateTask(
-      id, 
-      task.content, 
-      task.duration_minutes, 
-      task.project_id, 
-      undefined, // impact 
-      undefined, // urgency
-      task.due_date ? new Date(task.due_date) : undefined, 
-      task.blocked_by, 
-      newMyDayStatus
-    );
+    await handleUpdateTask(id, { my_day: !task.my_day });
   };
 
   // Bulk delete completed tasks handler
@@ -1229,26 +1203,6 @@ function SchedulerPageContent() {
     return await handleDeleteTask(id);
   };
 
-  const wrappedHandleUpdateTaskBoolean = async (
-    id: string,
-    content?: string,
-    duration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints
-  ): Promise<boolean> => {
-    if (content !== undefined) {
-      return await handleUpdateTask(id, content, duration, projectId, impact, urgency, dueDate, blockedBy, myDay, parentTaskId, description, executionConstraints);
-    }
-    return false;
-  };
-
   // Wrapper functions for mobile view (return void)
   const wrappedHandleToggleCompleteVoid = async (id: string, completed: boolean): Promise<void> => {
     await handleToggleComplete(id, completed);
@@ -1256,23 +1210,6 @@ function SchedulerPageContent() {
 
   const wrappedHandleDeleteTaskVoid = async (id: string): Promise<void> => {
     await handleDeleteTask(id);
-  };
-
-  const wrappedHandleUpdateTaskVoid = async (
-    id: string,
-    content: string,
-    estimatedDuration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints
-  ): Promise<void> => {
-    await handleUpdateTask(id, content, estimatedDuration, projectId, impact, urgency, dueDate, blockedBy, myDay, parentTaskId, description, executionConstraints);
   };
 
   const wrappedLoadTasks = async (): Promise<void> => {
@@ -1492,7 +1429,7 @@ function SchedulerPageContent() {
               encryptionKey={encryptionKey}
               calendarEvents={calendarEvents}
               handleAddTask={handleAddTask}
-              handleUpdateTask={wrappedHandleUpdateTaskBoolean}
+              handleUpdateTask={handleUpdateTask}
               handleToggleComplete={wrappedHandleToggleCompleteBoolean}
               handleDeleteTask={wrappedHandleDeleteTaskBoolean}
               handleBulkDeleteCompleted={handleBulkDeleteCompleted}

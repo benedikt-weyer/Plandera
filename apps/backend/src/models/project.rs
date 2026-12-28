@@ -20,7 +20,7 @@ pub struct CreateProjectRequest {
 
 /// Distinguishes an absent field (`None`: leave unchanged) from an explicit
 /// JSON `null` (`Some(None)`: clear the value).
-fn deserialize_some<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+pub(super) fn deserialize_some<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     T: Deserialize<'de>,
     D: serde::Deserializer<'de>,

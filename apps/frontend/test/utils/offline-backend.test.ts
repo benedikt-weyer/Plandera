@@ -188,6 +188,18 @@ describe('OfflineBackendImpl', () => {
     expect(backend.getStatus().isOnline).toBe(false);
   });
 
+  it('takes a to-do out of its project offline', async () => {
+    const { remote, backend } = setup();
+    remote.online = false;
+    const project = await backend.projects.create({ ...payload('project'), display_order: 0 });
+    const task = await backend.canDoList.create({ ...payload('task'), project_id: project.data!.id });
+
+    await backend.canDoList.update({ id: task.data!.id, display_order: 1 });
+    expect((await backend.canDoList.getAll()).data[0].project_id).toBe(project.data!.id);
+    await backend.canDoList.update({ id: task.data!.id, project_id: null });
+    expect((await backend.canDoList.getAll()).data[0].project_id).toBeUndefined();
+  });
+
   it('queues offline writes, keeps them readable, and replays them in order once back online', async () => {
     const { remote, store, backend } = setup();
     remote.online = false;

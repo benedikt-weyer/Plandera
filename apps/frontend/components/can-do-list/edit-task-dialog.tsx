@@ -30,7 +30,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
-import { CanDoItemDecrypted, ProjectDecrypted, TaskExecutionConstraints } from '@/utils/api/types';
+import { CanDoItemDecrypted, ProjectDecrypted, TaskChanges } from '@/utils/api/types';
 import { useWeekStartDay } from '@/stores/settings-store';
 import { getBlockingCandidates, type BlockingCandidate } from '@/utils/can-do-list/blocking-candidates';
 import { DEFAULT_PROJECT_NAME } from '@/utils/can-do-list/can-do-list-types';
@@ -38,6 +38,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Check, ChevronsUpDown, Link2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/shadcn-utils';
 import { parseDurationInput, formatDurationInput } from '@/utils/can-do-list/duration-input-parser';
+import { changesToTask, dueDay } from '@/utils/can-do-list/task-changes';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useTranslation } from '@/utils/context/LanguageContext';
 
@@ -131,7 +132,7 @@ interface EditTaskDialogProps {
   readonly task: CanDoItemDecrypted | null;
   readonly isOpen: boolean;
   readonly onClose: () => void;
-  readonly onSave: (id: string, content: string, estimatedDuration?: number, projectId?: string, impact?: number, urgency?: number, dueDate?: Date, blockedBy?: string, myDay?: boolean, parentTaskId?: string, description?: string, executionConstraints?: TaskExecutionConstraints) => Promise<void>;
+  readonly onSave: (id: string, changes: TaskChanges) => Promise<void>;
   readonly isLoading?: boolean;
   readonly projects?: ProjectDecrypted[];
   readonly tasks?: CanDoItemDecrypted[];
@@ -221,7 +222,7 @@ export default function EditTaskDialog({
         projectId: task.project_id ?? '',
         impact: task.impact ?? 0,
         urgency: task.urgency ?? 0,
-        dueDate: task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : '',
+        dueDate: dueDay(task.due_date),
         blockedBy: task.blocked_by ?? '',
         myDay: task.my_day ?? false,
         parentTaskId: task.parent_task_id ?? '',
@@ -236,48 +237,10 @@ export default function EditTaskDialog({
 
   const onSubmit = async (values: EditTaskFormValues) => {
     if (!task) return;
-    const duration = values.estimatedDuration ? parseDurationInput(values.estimatedDuration).minutes || undefined : undefined;
-    const impact = values.impact;
-    const urgency = values.urgency;
-    const dueDate = values.dueDate ? new Date(values.dueDate + 'T00:00:00.000Z') : undefined;
-    const blockedBy = values.blockedBy || undefined;
-    const projectId = values.projectId || undefined; // Convert empty string to undefined
-    const parentTaskId = values.parentTaskId || undefined; // Convert empty string to undefined
-    const description = (values.description ?? '').trim();
-    const weekdays = [...(values.weekdays ?? [])].sort((a, b) => a - b);
-    const executionConstraints: TaskExecutionConstraints = {
-      fromDate: values.fromDate ?? '',
-      weekdays,
-      timeStart: values.timeStart ?? '',
-      timeEnd: values.timeEnd ?? '',
-    };
-    const originalWeekdays = [...(task.allowed_weekdays ?? [])].sort((a, b) => a - b);
-    
-    // Safely handle content comparison with null/undefined checks
-    const currentContent = (values.content || '').trim();
-    const originalContent = (task.content || '').trim();
-    
-    if (
-      currentContent === originalContent &&
-      description === (task.description ?? '').trim() &&
-      executionConstraints.fromDate === (task.allowed_from_date ?? '') &&
-      executionConstraints.timeStart === (task.allowed_time_start ?? '') &&
-      executionConstraints.timeEnd === (task.allowed_time_end ?? '') &&
-      weekdays.length === originalWeekdays.length &&
-      weekdays.every((day, i) => day === originalWeekdays[i]) &&
-      duration === task.duration_minutes &&
-      projectId === task.project_id &&
-      impact === task.impact &&
-      urgency === task.urgency &&
-      dueDate?.getTime() === (task.due_date ? new Date(task.due_date).getTime() : undefined) &&
-      blockedBy === task.blocked_by &&
-      values.myDay === task.my_day &&
-      parentTaskId === task.parent_task_id
-    ) {
-      onClose();
-      return;
+    const changes = changesToTask(task, values);
+    if (Object.keys(changes).length > 0) {
+      await onSave(task.id, changes);
     }
-    await onSave(task.id, currentContent, duration, projectId, impact, urgency, dueDate, blockedBy, values.myDay, parentTaskId, description, executionConstraints);
     onClose();
   };
 

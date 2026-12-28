@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CanDoItemDecrypted, ProjectDecrypted, TaskExecutionConstraints } from "@/utils/api/types";
+import { CanDoItemDecrypted, ProjectDecrypted, TaskChanges } from "@/utils/api/types";
 import { useState, useEffect, useRef } from "react";
 import {
   Edit,
@@ -63,20 +63,7 @@ interface TaskListItemProps {
   readonly task: CanDoItemDecrypted;
   readonly onToggleComplete: (id: string, completed: boolean) => Promise<void>;
   readonly onDeleteTask: (id: string) => Promise<void>;
-  readonly onUpdateTask: (
-    id: string,
-    content: string,
-    estimatedDuration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints,
-  ) => Promise<void>;
+  readonly onUpdateTask: (id: string, changes: TaskChanges) => Promise<void>;
   readonly onToggleMyDay?: (id: string) => Promise<void>;
   readonly onScheduleTask?: (taskId: string) => Promise<void>;
   readonly isScheduled?: boolean;
@@ -202,83 +189,20 @@ export default function TaskListItem({
     setIsEditDialogOpen(true);
   };
 
-  const handleSave = async (
-    id: string,
-    content: string,
-    estimatedDuration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints,
-  ) => {
+  const handleSave = async (id: string, changes: TaskChanges) => {
     setIsUpdating(true);
     try {
-      await onUpdateTask(
-        id,
-        content,
-        estimatedDuration,
-        projectId,
-        impact,
-        urgency,
-        dueDate,
-        blockedBy,
-        myDay,
-        parentTaskId,
-        description,
-        executionConstraints,
-      );
+      await onUpdateTask(id, changes);
     } finally {
       setIsUpdating(false);
     }
   };
 
-  const handleQuickDurationUpdate = async (duration?: number) => {
-    setIsUpdating(true);
-    try {
-      await onUpdateTask(
-        task.id,
-        task.content,
-        duration,
-        task.project_id ?? undefined,
-        task.impact ?? undefined,
-        task.urgency ?? undefined,
-        task.due_date ? new Date(task.due_date) : undefined,
-        task.blocked_by ?? undefined,
-        task.my_day ?? undefined,
-        task.parent_task_id ?? undefined,
-      );
-    } finally {
-      setIsUpdating(false);
-    }
-  };
+  const handleQuickDurationUpdate = (duration?: number) =>
+    handleSave(task.id, { duration_minutes: duration ?? null });
 
-  const handleQuickPriorityUpdate = async (
-    impact?: number,
-    urgency?: number,
-  ) => {
-    setIsUpdating(true);
-    try {
-      await onUpdateTask(
-        task.id,
-        task.content,
-        task.duration_minutes ?? undefined,
-        task.project_id ?? undefined,
-        impact,
-        urgency,
-        task.due_date ? new Date(task.due_date) : undefined,
-        task.blocked_by ?? undefined,
-        task.my_day ?? undefined,
-        task.parent_task_id ?? undefined,
-      );
-    } finally {
-      setIsUpdating(false);
-    }
-  };
+  const handleQuickPriorityUpdate = (impact?: number, urgency?: number) =>
+    handleSave(task.id, { impact: impact ?? null, urgency: urgency ?? null });
 
   const handleCloseDialog = () => {
     setIsEditDialogOpen(false);

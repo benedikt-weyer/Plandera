@@ -1,7 +1,7 @@
 'use client';
 import { isTaskDoableToday } from '@/utils/can-do-list/execution-constraints';
 
-import { CanDoItemDecrypted, ProjectDecrypted, CreateCanDoItemDecryptedRequest, UpdateCanDoItemDecryptedRequest, CreateProjectDecryptedRequest, UpdateProjectDecryptedRequest, TaskExecutionConstraints } from '@/utils/api/types';
+import { CanDoItemDecrypted, ProjectDecrypted, CreateCanDoItemDecryptedRequest, CreateProjectDecryptedRequest, UpdateProjectDecryptedRequest, TaskChanges } from '@/utils/api/types';
 import { TaskService } from '@/services/tasks/task-service';
 import { ProjectService } from '@/services/projects/project-service';
 import { DecryptedBackendInterface } from '@/utils/api/decrypted-backend-interface';
@@ -84,43 +84,9 @@ export class CanDoListPageService {
   /**
    * Update a task with validation
    */
-  async updateTask(
-    id: string,
-    content?: string,
-    duration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints
-  ): Promise<CanDoItemDecrypted> {
+  async updateTask(id: string, changes: TaskChanges): Promise<CanDoItemDecrypted> {
     try {
-      const updateData: UpdateCanDoItemDecryptedRequest = {
-        id,
-        ...(content !== undefined && { content }),
-        ...(duration !== undefined && { duration_minutes: duration }),
-        ...(projectId !== undefined && { project_id: projectId }),
-        ...(impact !== undefined && { impact }),
-        ...(urgency !== undefined && { urgency }),
-        ...(dueDate !== undefined && { due_date: dueDate ? dueDate.toISOString() : undefined }),
-        ...(blockedBy !== undefined && { blocked_by: blockedBy }),
-        ...(myDay !== undefined && { my_day: myDay }),
-        ...(parentTaskId !== undefined && { parent_task_id: parentTaskId }),
-        ...(description !== undefined && { description }),
-        // Always send all four keys together so that clearing a constraint (empty value) is persisted.
-        ...(executionConstraints !== undefined && {
-          allowed_from_date: executionConstraints.fromDate || undefined,
-          allowed_weekdays: executionConstraints.weekdays.length > 0 ? executionConstraints.weekdays : undefined,
-          allowed_time_start: executionConstraints.timeStart || undefined,
-          allowed_time_end: executionConstraints.timeEnd || undefined,
-        }),
-      };
-
-      return await this.taskService.updateTask(updateData);
+      return await this.taskService.updateTask({ id, ...changes });
     } catch (error) {
       console.error(`Failed to update task ${id}:`, error);
       throw new Error('Failed to update task');

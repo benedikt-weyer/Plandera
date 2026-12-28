@@ -30,7 +30,7 @@ import ProjectSidebarDynamic from "./project-bar/project-sidebar-dynamic";
 import ProjectSelectorMobile from "./project-selector-mobile";
 import TaskListItem from "./task-list-item";
 import { TaskAutoplanDialog } from "./task-autoplan-dialog";
-import { CanDoItemDecrypted, ProjectDecrypted, TaskExecutionConstraints } from "@/utils/api/types";
+import { CanDoItemDecrypted, ProjectDecrypted, TaskChanges } from "@/utils/api/types";
 import { TaskAutoplanAssignment } from "@/utils/calendar/task-reservation-utils";
 
 // Define schema for new task validation
@@ -64,20 +64,7 @@ interface CanDoListMainProps {
     myDay?: boolean,
     parentTaskId?: string,
   ) => Promise<boolean>;
-  handleUpdateTask: (
-    id: string,
-    content?: string,
-    duration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints,
-  ) => Promise<boolean>;
+  handleUpdateTask: (id: string, changes: TaskChanges) => Promise<boolean>;
   handleToggleComplete: (id: string, completed: boolean) => Promise<boolean>;
   handleDeleteTask: (id: string) => Promise<boolean>;
   handleBulkDeleteCompleted: (projectId?: string) => Promise<number>;
@@ -342,18 +329,7 @@ export default function CanDoListMain({
   const handleToggleMyDay = async (id: string) => {
     const task = tasks.find((t) => t.id === id);
     if (!task) return;
-    const newMyDayStatus = !task.my_day;
-    await handleUpdateTask(
-      id,
-      task.content,
-      task.duration_minutes,
-      task.project_id,
-      undefined, // impact
-      undefined, // urgency
-      task.due_date ? new Date(task.due_date) : undefined,
-      task.blocked_by,
-      newMyDayStatus,
-    );
+    await handleUpdateTask(id, { my_day: !task.my_day });
   };
 
   // Configure Fuse.js for fuzzy search
@@ -593,34 +569,8 @@ export default function CanDoListMain({
   };
 
   // Handle update action
-  const onUpdateTask = async (
-    id: string,
-    content: string,
-    estimatedDuration?: number,
-    projectId?: string,
-    impact?: number,
-    urgency?: number,
-    dueDate?: Date,
-    blockedBy?: string,
-    myDay?: boolean,
-    parentTaskId?: string,
-    description?: string,
-    executionConstraints?: TaskExecutionConstraints,
-  ) => {
-    await handleUpdateTask(
-      id,
-      content,
-      estimatedDuration,
-      projectId,
-      impact,
-      urgency,
-      dueDate,
-      blockedBy,
-      myDay,
-      parentTaskId,
-      description,
-      executionConstraints,
-    );
+  const onUpdateTask = async (id: string, changes: TaskChanges) => {
+    await handleUpdateTask(id, changes);
   };
 
   // Handle toggle complete action

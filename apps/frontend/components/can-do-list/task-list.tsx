@@ -1,6 +1,6 @@
 'use client';
 
-import { CanDoItemDecrypted, ProjectDecrypted, TaskExecutionConstraints } from '@/utils/api/types';
+import { CanDoItemDecrypted, ProjectDecrypted, TaskChanges } from '@/utils/api/types';
 import TaskListItem from './task-list-item';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDroppable } from '@/lib/flexyDND';
@@ -57,7 +57,7 @@ interface DroppableTaskItemProps {
   allTasks: CanDoItemDecrypted[];
   onToggleComplete: (id: string, completed: boolean) => Promise<void>;
   onDeleteTask: (id: string) => Promise<void>;
-  onUpdateTask: (id: string, content: string, estimatedDuration?: number, projectId?: string, impact?: number, urgency?: number, dueDate?: Date, blockedBy?: string, myDay?: boolean, parentTaskId?: string, description?: string, executionConstraints?: TaskExecutionConstraints) => Promise<void>;
+  onUpdateTask: (id: string, changes: TaskChanges) => Promise<void>;
   onToggleMyDay?: (id: string) => Promise<void>;
   onScheduleTask?: (taskId: string) => Promise<void>;
   isScheduled: boolean;
@@ -120,18 +120,7 @@ function DroppableTaskItem({
     if (isInCenterZone && task.depth < 2) {
       // Make it a subtask
       console.log('Making subtask:', draggedTaskId, 'of', task.id);
-      await onUpdateTask(
-        draggedTaskId,
-        draggedTask.content,
-        draggedTask.duration_minutes,
-        draggedTask.project_id,
-        draggedTask.impact,
-        draggedTask.urgency,
-        draggedTask.due_date ? new Date(draggedTask.due_date) : undefined,
-        draggedTask.blocked_by,
-        draggedTask.my_day,
-        task.id // Set as parent
-      );
+      await onUpdateTask(draggedTaskId, { parent_task_id: task.id });
     } else {
       // Reorder - move task to be a sibling of target task
       const isAbove = relativeY < centerZoneStart;
@@ -148,18 +137,7 @@ function DroppableTaskItem({
       // If changing parent level, update that first
       if (draggedTask.parent_task_id !== targetParentId) {
         console.log('Changing parent from', draggedTask.parent_task_id, 'to', targetParentId);
-        await onUpdateTask(
-          draggedTaskId,
-          draggedTask.content,
-          draggedTask.duration_minutes,
-          draggedTask.project_id,
-          draggedTask.impact,
-          draggedTask.urgency,
-          draggedTask.due_date ? new Date(draggedTask.due_date) : undefined,
-          draggedTask.blocked_by,
-          draggedTask.my_day,
-          targetParentId
-        );
+        await onUpdateTask(draggedTaskId, { parent_task_id: targetParentId ?? null });
       }
       
       // Use onReorderTasks to position it correctly
@@ -284,7 +262,7 @@ interface TaskListProps {
   projects?: ProjectDecrypted[];
   onToggleComplete: (id: string, completed: boolean) => Promise<void>;
   onDeleteTask: (id: string) => Promise<void>;
-  onUpdateTask: (id: string, content: string, estimatedDuration?: number, projectId?: string, impact?: number, urgency?: number, dueDate?: Date, blockedBy?: string, myDay?: boolean, parentTaskId?: string, description?: string, executionConstraints?: TaskExecutionConstraints) => Promise<void>;
+  onUpdateTask: (id: string, changes: TaskChanges) => Promise<void>;
   onToggleMyDay?: (id: string) => Promise<void>;
   onScheduleTask?: (taskId: string) => Promise<void>;
   isTaskScheduled?: (taskId: string) => boolean;

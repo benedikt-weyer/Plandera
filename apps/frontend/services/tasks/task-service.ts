@@ -80,15 +80,7 @@ export class TaskService {
    */
   async updateTask(updateData: UpdateCanDoItemDecryptedRequest): Promise<CanDoItemDecrypted> {
     try {
-      // Convert empty strings to undefined for UUID fields
-      const cleanedUpdateData = {
-        ...updateData,
-        project_id: updateData.project_id || undefined,
-        blocked_by: updateData.blocked_by || undefined,
-        parent_task_id: updateData.parent_task_id || undefined,
-      };
-      
-      const { data: task } = await this.backend.canDoList.update(cleanedUpdateData);
+      const { data: task } = await this.backend.canDoList.update(updateData);
       if (!task) {
         throw new Error('Failed to update task - no data returned');
       }
@@ -137,7 +129,7 @@ export class TaskService {
     try {
       const { data: task } = await this.backend.canDoList.update({
         id: taskId,
-        project_id: projectId || undefined,
+        project_id: projectId,
       });
       if (!task) {
         throw new Error('Failed to move task - no data returned');

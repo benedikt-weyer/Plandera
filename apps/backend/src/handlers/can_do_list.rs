@@ -241,13 +241,15 @@ pub async fn update_item(
     let mut item_active: can_do_list::ActiveModel = item.into();
 
     if let Some(project_id) = request.project_id {
-        dek_support::ensure_project_reference(
-            &app_state.db.connection,
-            &authenticated_user,
-            project_id,
-        )
-        .await?;
-        item_active.project_id = Set(Some(project_id));
+        if let Some(project_id) = project_id {
+            dek_support::ensure_project_reference(
+                &app_state.db.connection,
+                &authenticated_user,
+                project_id,
+            )
+            .await?;
+        }
+        item_active.project_id = Set(project_id);
     }
     if let (Some(algorithm), Some(ciphertext_hex), Some(nonce_hex), Some(version)) = (
         &request.algorithm,

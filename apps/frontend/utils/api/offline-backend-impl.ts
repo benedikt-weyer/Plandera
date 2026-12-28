@@ -724,7 +724,7 @@ export class OfflineBackendImpl implements BackendInterface {
     update: (request: UpdateCanDoItemRequest) =>
       this.update<UpdateCanDoItemRequest, CanDoItemEncrypted>('can_do_list', request, (body) => this.remote.canDoList.update(body), (current, body) => ({
         ...current,
-        project_id: body.project_id ?? current.project_id,
+        project_id: body.project_id === undefined ? current.project_id : (body.project_id ?? undefined),
         display_order: body.display_order ?? current.display_order,
       })),
     delete: (id) =>

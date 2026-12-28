@@ -140,14 +140,6 @@ export interface CanDoItemDecrypted {
   import_uid?: string;
 }
 
-/** Form-level grouping of a task's execution constraints. Empty array / empty string = unrestricted. */
-export interface TaskExecutionConstraints {
-  fromDate: string;
-  weekdays: number[];
-  timeStart: string;
-  timeEnd: string;
-}
-
 
 
 export interface CreateCanDoItemRequest {
@@ -164,7 +156,7 @@ export interface CreateCanDoItemRequest {
 
 export interface UpdateCanDoItemRequest {
   id: string;
-  project_id?: string;
+  project_id?: string | null; // null: no project
   algorithm?: string;
   ciphertext_hex?: string;
   nonce_hex?: string;
@@ -194,25 +186,29 @@ export interface CreateCanDoItemDecryptedRequest {
   import_uid?: string;
 }
 
-export interface UpdateCanDoItemDecryptedRequest {
-  id: string;
-  project_id?: string;
+/** What to change on a to-do: fields left out stay as they are, null clears one. */
+export interface TaskChanges {
+  project_id?: string | null;
   content?: string;
   description?: string;
   completed?: boolean;
-  due_date?: string;
-  impact?: number; // 0-10 scale
-  urgency?: number; // 0-10 scale
+  due_date?: string | null;
+  impact?: number | null; // 0-10 scale
+  urgency?: number | null; // 0-10 scale
   tags?: string[];
-  duration_minutes?: number;
+  duration_minutes?: number | null;
   display_order?: number;
-  blocked_by?: string;
+  blocked_by?: string | null;
   my_day?: boolean;
-  parent_task_id?: string; // For subtasks
-  allowed_from_date?: string;
-  allowed_weekdays?: number[];
-  allowed_time_start?: string;
-  allowed_time_end?: string;
+  parent_task_id?: string | null; // For subtasks
+  allowed_from_date?: string | null;
+  allowed_weekdays?: number[] | null;
+  allowed_time_start?: string | null;
+  allowed_time_end?: string | null;
+}
+
+export interface UpdateCanDoItemDecryptedRequest extends TaskChanges {
+  id: string;
 }
 
 // Project types

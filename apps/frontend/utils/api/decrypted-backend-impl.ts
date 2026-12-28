@@ -285,38 +285,33 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
     update: async (request: UpdateCanDoItemDecryptedRequest): Promise<ApiResponse<CanDoItemDecrypted>> => {
       let encrypted: EncryptedRecordPayload | undefined;
 
-      const hasEncryptedFieldUpdate =
-        'content' in request || 'description' in request || 'completed' in request ||
-        'due_date' in request || 'impact' in request ||
-        'urgency' in request || 'tags' in request ||
-        'duration_minutes' in request || 'blocked_by' in request ||
-        'my_day' in request || 'parent_task_id' in request ||
-        'allowed_from_date' in request || 'allowed_weekdays' in request || 'allowed_time_start' in request ||
-        'allowed_time_end' in request;
-
-      if (hasEncryptedFieldUpdate) {
+      const { id: _id, project_id: _projectId, display_order: _displayOrder, ...content } = request;
+      if (Object.values(content).some((value) => value !== undefined)) {
         const currentResponse = await this.backend.canDoList.getById(request.id);
         if (!currentResponse.data) {
           throw new Error('Task not found');
         }
         const currentData = await this.decryptCanDoItem(currentResponse.data);
+        // Left out (undefined): stays. Null: cleared.
+        const merge = <T>(change: T | null | undefined, current: T | undefined) =>
+          change === undefined ? current : (change ?? undefined);
 
         encrypted = await this.encryptItemData({
-          content: 'content' in request ? request.content : currentData.content,
-          description: 'description' in request ? request.description : currentData.description,
-          completed: 'completed' in request ? request.completed : currentData.completed,
-          due_date: 'due_date' in request ? request.due_date : currentData.due_date,
-          impact: 'impact' in request ? request.impact : currentData.impact,
-          urgency: 'urgency' in request ? request.urgency : currentData.urgency,
-          tags: 'tags' in request ? request.tags : currentData.tags,
-          duration_minutes: 'duration_minutes' in request ? request.duration_minutes : currentData.duration_minutes,
-          blocked_by: 'blocked_by' in request ? request.blocked_by : currentData.blocked_by,
-          my_day: 'my_day' in request ? request.my_day : currentData.my_day,
-          parent_task_id: 'parent_task_id' in request ? request.parent_task_id : currentData.parent_task_id,
-          allowed_from_date: 'allowed_from_date' in request ? request.allowed_from_date : currentData.allowed_from_date,
-          allowed_weekdays: 'allowed_weekdays' in request ? request.allowed_weekdays : currentData.allowed_weekdays,
-          allowed_time_start: 'allowed_time_start' in request ? request.allowed_time_start : currentData.allowed_time_start,
-          allowed_time_end: 'allowed_time_end' in request ? request.allowed_time_end : currentData.allowed_time_end,
+          content: merge(request.content, currentData.content),
+          description: merge(request.description, currentData.description),
+          completed: merge(request.completed, currentData.completed),
+          due_date: merge(request.due_date, currentData.due_date),
+          impact: merge(request.impact, currentData.impact),
+          urgency: merge(request.urgency, currentData.urgency),
+          tags: merge(request.tags, currentData.tags),
+          duration_minutes: merge(request.duration_minutes, currentData.duration_minutes),
+          blocked_by: merge(request.blocked_by, currentData.blocked_by),
+          my_day: merge(request.my_day, currentData.my_day),
+          parent_task_id: merge(request.parent_task_id, currentData.parent_task_id),
+          allowed_from_date: merge(request.allowed_from_date, currentData.allowed_from_date),
+          allowed_weekdays: merge(request.allowed_weekdays, currentData.allowed_weekdays),
+          allowed_time_start: merge(request.allowed_time_start, currentData.allowed_time_start),
+          allowed_time_end: merge(request.allowed_time_end, currentData.allowed_time_end),
           import_uid: currentData.import_uid,
         }, { table: 'can_do_list', id: request.id });
       }

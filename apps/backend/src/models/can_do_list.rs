@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::project::deserialize_some;
 use crate::{entities::can_do_list, models::WrappedDekPayload};
 
 #[derive(Debug, Deserialize)]
@@ -19,7 +20,8 @@ pub struct CreateCanDoItemRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateCanDoItemRequest {
-    pub project_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "deserialize_some")]
+    pub project_id: Option<Option<Uuid>>,
     pub algorithm: Option<String>,
     pub ciphertext_hex: Option<String>,
     pub nonce_hex: Option<String>,
