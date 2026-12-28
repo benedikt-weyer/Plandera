@@ -95,4 +95,30 @@ describe("changing a series on several weekdays", () => {
     const moved = { start_time: new Date(2026, 6, 16, 9).toISOString(), end_time: new Date(2026, 6, 16, 10).toISOString() };
     check(stored, await service.modifyAllInSeries(occurrence(15), moved, [{ ...series }]), ["7", "9", "14", "16", "18", "21", "23", "25"]);
   });
+
+  it("accepts the clicked date as text, as the calendar passes it", async () => {
+    const clicked = { ...series, clickedOccurrenceDate: occurrence(15).start_time } as CalendarEvent;
+    const one = setup();
+    check(one.stored, await one.service.deleteThisOccurrence(clicked, [{ ...series }]), ["6", "8", "13", "17", "20", "22", "24"]);
+    const rest = setup();
+    check(rest.stored, await rest.service.deleteThisAndFuture(clicked, [{ ...series }]), ["6", "8", "13"]);
+  });
+
+  it("keeps the reminder on every part, and changes it where asked", async () => {
+    const withReminder = { ...series, reminder: 30 } as CalendarEvent;
+    const reminders = async (change: (service: CalendarEventsService) => Promise<{ updatedEvents?: CalendarEvent[] }>) => {
+      const { stored, service } = setup();
+      stored.set("s", { ...withReminder });
+      const { updatedEvents } = await change(service);
+      const listed = (events: Iterable<CalendarEvent>) => [...events].map((event) => event.reminder);
+      expect(listed(updatedEvents!)).toEqual(listed(stored.values()).length ? expect.arrayContaining(listed(stored.values())) : []);
+      return listed(stored.values());
+    };
+    const events = [withReminder];
+    expect(await reminders((service) => service.deleteThisOccurrence(occurrence(15), events))).toEqual([30, 30]);
+    expect(await reminders((service) => service.modifyThisOccurrence(occurrence(15), { reminder: "none" }, events))).toEqual([30, 30, "none"]);
+    expect(await reminders((service) => service.modifyThisAndFuture(occurrence(15), { reminder: null }, events))).toEqual([30, undefined]);
+    expect(await reminders((service) => service.modifyThisAndFuture(occurrence(15), {}, events))).toEqual([30, 30]);
+    expect(await reminders((service) => service.modifyAllInSeries(occurrence(15), { reminder: 5 }, events))).toEqual([5]);
+  });
 });

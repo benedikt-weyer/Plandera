@@ -6,6 +6,7 @@
  * who should be able to read the record.
  */
 
+import type { ReminderChoice } from '@/utils/reminders/reminders';
 import { DecryptedBackendInterface } from './decrypted-backend-interface';
 import { BackendInterface } from './backend-interface';
 import {
@@ -196,6 +197,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
       parent_group_event_id?: string;
       task_id?: string;
       import_uid?: string;
+      reminder?: ReminderChoice;
     }>(encrypted, 'calendar_events');
 
     return {
@@ -563,6 +565,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         parent_group_event_id: request.parent_group_event_id,
         task_id: request.task_id,
         import_uid: request.import_uid,
+        reminder: request.reminder,
       }, { table: 'calendar_events', id });
 
       const encryptedRequest: CreateCalendarEventRequest = { id, ...encrypted };
@@ -584,7 +587,8 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
         'calendar_id' in request || 'recurrence_rule' in request ||
         'recurrence_exception' in request || 'is_group_event' in request ||
         'is_task_reservation_space' in request ||
-        'parent_group_event_id' in request || 'task_id' in request;
+        'parent_group_event_id' in request || 'task_id' in request ||
+        'reminder' in request;
 
       if (hasEncryptedFieldUpdate) {
         const currentResponse = await this.backend.calendarEvents.getById(request.id);
@@ -610,6 +614,7 @@ export class DecryptedBackendImpl implements DecryptedBackendInterface {
           parent_group_event_id: 'parent_group_event_id' in request ? request.parent_group_event_id : currentData.parent_group_event_id,
           task_id: 'task_id' in request ? request.task_id : currentData.task_id,
           import_uid: currentData.import_uid,
+          reminder: 'reminder' in request ? request.reminder : currentData.reminder,
         }, { table: 'calendar_events', id: request.id });
       }
 

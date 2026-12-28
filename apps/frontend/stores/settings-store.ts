@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { getDecryptedBackend } from '@/utils/api/decrypted-backend';
 import { UserSettingsDecrypted } from '@/utils/api/types';
 import { getStoredCryptKey } from '@/utils/cryptography/encryption';
 import type { Language } from '@/utils/i18n/types';
+import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/utils/reminders/reminders';
 
 interface SettingsState {
   settings: UserSettingsDecrypted;
@@ -94,4 +96,9 @@ export const useTaskClickBehavior = () => {
 
 export const useSettingsLanguage = () => {
   return useSettingsStore(state => state.settings.language ?? 'en');
+};
+
+export const useReminderSettings = (): ReminderSettings => {
+  const reminders = useSettingsStore(state => state.settings.reminders);
+  return useMemo(() => ({ ...DEFAULT_REMINDER_SETTINGS, ...reminders }), [reminders]);
 };

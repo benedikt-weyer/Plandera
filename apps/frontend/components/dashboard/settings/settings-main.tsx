@@ -10,6 +10,7 @@ import { ImportCalendarsSection } from './import-calendars-section';
 import { DeleteSection } from './delete-section';
 import { FixSection } from './fix-section';
 import { PreferencesSection } from './preferences-section';
+import { RemindersSection } from './reminders-section';
 import { ApiUsersSection } from './api-users-section';
 import { StatusSection } from './status-section';
 import { LegalLinks } from '@/components/legal-links';
@@ -53,6 +54,7 @@ export function SettingsMain() {
 
         <TabsContent value="preferences" className="space-y-4">
           <PreferencesSection />
+          <RemindersSection />
         </TabsContent>
 
         <TabsContent value="apiUsers" className="space-y-4">

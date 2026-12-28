@@ -455,3 +455,40 @@ legal:
   links: Legal pages
   notice: Legal Notice
   privacy: Privacy Policy
+
+reminders:
+  title: Reminders
+  description: Plandera reminds you while it is open in a tab, also in the background. This happens on your device only.
+  enabled: Remind me
+  reminder: Reminder
+  onThisDevice: Notifications on this device
+  state:
+    default: "Not allowed yet. Until then, reminders only appear inside Plandera."
+    granted: "Allowed. Your device shows the reminders, with the titles."
+    denied: "Blocked in the browser. Allow notifications for this site in your browser's settings. Until then, reminders only appear inside Plandera."
+    unsupported: "This browser has no notifications. Reminders appear inside Plandera."
+  allow: Allow notifications
+  test: Send a test
+  testTitle: Test reminder
+  testBody: This is how Plandera reminds you.
+  testFailed: The browser did not show the notification
+  beforeEvents: Before events
+  beforeEventsDesc: You can choose differently for each event.
+  tasks: To-dos on their due date
+  tasksDesc: Completed to-dos are left out.
+  dayTime: Time for whole days
+  dayTimeDesc: For all-day events and to-dos without a time.
+  standard: "As in the settings ({choice})"
+  none: No reminder
+  atStart: At the start
+  minutesBefore: "{count} minutes before"
+  hourBefore: 1 hour before
+  hoursBefore: "{count} hours before"
+  dayBefore: 1 day before
+  daysBefore: "{count} days before"
+  sameDay: "On the day at {time}"
+  dayBeforeAt: "1 day before at {time}"
+  daysBeforeAt: "{count} days before at {time}"
+  due: "Due: {when}"
+  several: "{count} reminders"
+  more: "and {count} more"

@@ -455,3 +455,40 @@ legal:
   links: Rechtliche Seiten
   notice: Impressum
   privacy: Datenschutzerklärung
+
+reminders:
+  title: Erinnerungen
+  description: Plandera erinnert, solange es in einem Tab offen ist, auch im Hintergrund. Das geschieht nur auf diesem Gerät.
+  enabled: Erinnerungen anzeigen
+  reminder: Erinnerung
+  onThisDevice: Benachrichtigungen auf diesem Gerät
+  state:
+    default: "Noch nicht erlaubt. Bis dahin erscheinen Erinnerungen nur in Plandera."
+    granted: "Erlaubt. Dieses Gerät zeigt die Erinnerungen an, mit den Titeln."
+    denied: "Im Browser blockiert. In den Einstellungen des Browsers lassen sie sich für diese Seite erlauben. Bis dahin erscheinen Erinnerungen nur in Plandera."
+    unsupported: "Dieser Browser kennt keine Benachrichtigungen. Erinnerungen erscheinen in Plandera."
+  allow: Benachrichtigungen erlauben
+  test: Test senden
+  testTitle: Test-Erinnerung
+  testBody: So sehen Erinnerungen von Plandera aus.
+  testFailed: Der Browser hat die Benachrichtigung nicht angezeigt
+  beforeEvents: Vor Terminen
+  beforeEventsDesc: Für jeden Termin lässt sich etwas anderes wählen.
+  tasks: Aufgaben am Fälligkeitstag
+  tasksDesc: Erledigte Aufgaben werden ausgelassen.
+  dayTime: Uhrzeit für ganze Tage
+  dayTimeDesc: Für ganztägige Termine und Aufgaben ohne Uhrzeit.
+  standard: "Wie in den Einstellungen ({choice})"
+  none: Keine Erinnerung
+  atStart: Zu Beginn
+  minutesBefore: "{count} Minuten vorher"
+  hourBefore: 1 Stunde vorher
+  hoursBefore: "{count} Stunden vorher"
+  dayBefore: 1 Tag vorher
+  daysBefore: "{count} Tage vorher"
+  sameDay: "Am selben Tag um {time}"
+  dayBeforeAt: "1 Tag vorher um {time}"
+  daysBeforeAt: "{count} Tage vorher um {time}"
+  due: "Fällig: {when}"
+  several: "{count} Erinnerungen"
+  more: "und {count} weitere"

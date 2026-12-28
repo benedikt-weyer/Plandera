@@ -56,7 +56,8 @@ export class SchedulerEventService {
         isGroupEvent: values.isGroupEvent,
         isTaskReservationSpace: values.isTaskReservationSpace,
         parentGroupEventId: values.parentGroupEventId,
-        taskId: values.taskId
+        taskId: values.taskId,
+        reminder: values.reminder,
       });
       return { event: updatedEvent, isUpdate: true };
     } else {
@@ -72,7 +73,8 @@ export class SchedulerEventService {
         isGroupEvent: values.isGroupEvent,
         isTaskReservationSpace: values.isTaskReservationSpace,
         parentGroupEventId: values.parentGroupEventId,
-        taskId: values.taskId
+        taskId: values.taskId,
+        reminder: values.reminder,
       });
       return { event: newEvent, isUpdate: false };
     }

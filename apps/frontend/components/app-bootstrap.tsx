@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import HeaderAuth from "@/components/auth/header-auth";
 import PlanBanner from "@/components/plan-banner";
+import { ReminderRunner } from "@/components/reminder-runner";
 import { ThemeSwitcher } from "@/components/dashboard/theme-switcher";
 import { Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/ui/sonner";
@@ -66,6 +67,7 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
       <PlanBanner />
       <main className="flex w-full flex-col items-center gap-20">{children}</main>
       <Toaster />
+      <ReminderRunner />
       {showOverlay ? <AppLoadingScreen fadingOut={isFadingOut} /> : null}
     </>
   );

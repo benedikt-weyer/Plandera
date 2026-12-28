@@ -133,3 +133,43 @@ describe('CalendarEventDialog clone button', () => {
     expect(screen.queryByLabelText('Delete event')).not.toBeInTheDocument();
   });
 });
+
+describe('CalendarEventDialog for a series', () => {
+  const series = {
+    ...event,
+    recurrence_rule: JSON.stringify({ frequency: 'weekly', interval: 1 }),
+    reminder: 30,
+    clickedOccurrenceDate: new Date(2026, 10, 23, 10, 0).toISOString(),
+  } as CalendarEvent;
+
+  it('changes the clicked date to the time in the form', async () => {
+    const change = jest.fn().mockResolvedValue(undefined);
+    const noop = jest.fn().mockResolvedValue(undefined);
+    render(
+      <CalendarEventDialog
+        isOpen
+        onOpenChange={jest.fn()}
+        selectedEvent={series}
+        calendars={[calendar]}
+        onSubmit={noop}
+        onDelete={noop}
+        onModifyThisOccurrence={change}
+        onModifyThisAndFuture={noop}
+        onModifyAllInSeries={noop}
+        onDeleteThisOccurrence={noop}
+        onDeleteThisAndFuture={noop}
+        onDeleteAllInSeries={noop}
+      />,
+    );
+    fireEvent.change(screen.getByDisplayValue('10:00'), { target: { value: '08:30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Event' }));
+    fireEvent.click(await screen.findByText(/only this|this occurrence/i));
+    await waitFor(() => expect(change).toHaveBeenCalled());
+    expect(change.mock.calls[0][1]).toMatchObject({
+      start_time: new Date(2026, 10, 23, 8, 30).toISOString(),
+      end_time: new Date(2026, 10, 23, 11, 0).toISOString(),
+      isAllDay: false,
+      reminder: 30,
+    });
+  });
+});

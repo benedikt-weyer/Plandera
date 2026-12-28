@@ -455,3 +455,40 @@ legal:
   links: Páginas legales
   notice: Aviso legal
   privacy: Política de privacidad
+
+reminders:
+  title: Recordatorios
+  description: Plandera te avisa mientras esté abierto en una pestaña, también en segundo plano. Esto ocurre solo en tu dispositivo.
+  enabled: Avisarme
+  reminder: Recordatorio
+  onThisDevice: Notificaciones en este dispositivo
+  state:
+    default: "Aún no permitidas. Hasta entonces, los recordatorios solo aparecen en Plandera."
+    granted: "Permitidas. Tu dispositivo muestra los recordatorios, con los títulos."
+    denied: "Bloqueadas en el navegador. Permite las notificaciones de este sitio en los ajustes del navegador. Hasta entonces, los recordatorios solo aparecen en Plandera."
+    unsupported: "Este navegador no tiene notificaciones. Los recordatorios aparecen en Plandera."
+  allow: Permitir notificaciones
+  test: Enviar una prueba
+  testTitle: Recordatorio de prueba
+  testBody: Así te avisa Plandera.
+  testFailed: El navegador no mostró la notificación
+  beforeEvents: Antes de los eventos
+  beforeEventsDesc: Puedes elegir otra cosa en cada evento.
+  tasks: Tareas en su fecha de vencimiento
+  tasksDesc: Las tareas completadas se omiten.
+  dayTime: Hora para días completos
+  dayTimeDesc: Para eventos de todo el día y tareas sin hora.
+  standard: "Como en los ajustes ({choice})"
+  none: Sin recordatorio
+  atStart: Al empezar
+  minutesBefore: "{count} minutos antes"
+  hourBefore: 1 hora antes
+  hoursBefore: "{count} horas antes"
+  dayBefore: 1 día antes
+  daysBefore: "{count} días antes"
+  sameDay: "El mismo día a las {time}"
+  dayBeforeAt: "1 día antes a las {time}"
+  daysBeforeAt: "{count} días antes a las {time}"
+  due: "Vence: {when}"
+  several: "{count} recordatorios"
+  more: "y {count} más"

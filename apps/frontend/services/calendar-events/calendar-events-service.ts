@@ -12,6 +12,7 @@ import {
   shiftRecurrencePattern,
 } from '@/utils/calendar/recurrence';
 import { getBaseEventId } from '@/utils/calendar/event-groups';
+import type { ReminderChoice } from '@/utils/reminders/reminders';
 import { 
   addDays,
   differenceInCalendarDays,
@@ -20,6 +21,10 @@ import {
   isValid,
   endOfDay
 } from 'date-fns';
+
+/** The reminder after a change that may leave it out (stays) or set it to null (back to the settings). */
+const changedReminder = (change: { reminder?: ReminderChoice | null }, event: CalendarEvent) =>
+  change.reminder === undefined ? event.reminder : (change.reminder ?? undefined);
 
 /** Stored dates moved by whole days. */
 const shiftDates = (dates: string[] | undefined, days: number) =>
@@ -82,6 +87,7 @@ export class CalendarEventsService {
     isTaskReservationSpace?: boolean;
     parentGroupEventId?: string;
     taskId?: string;
+    reminder?: ReminderChoice | null;
   }): Promise<CalendarEvent> {
     try {
       // Ensure dates are Date objects
@@ -101,6 +107,7 @@ export class CalendarEventsService {
         is_task_reservation_space: eventData.isTaskReservationSpace,
         parent_group_event_id: eventData.parentGroupEventId,
         task_id: eventData.taskId,
+        reminder: eventData.reminder ?? undefined,
       };
 
       const { data: newEvent } = await this.backend.calendarEvents.create(createData);
@@ -133,6 +140,8 @@ export class CalendarEventsService {
     isTaskReservationSpace?: boolean;
     parentGroupEventId?: string;
     taskId?: string;
+    /** Null: back to the choice in the settings. */
+    reminder?: ReminderChoice | null;
   }): Promise<CalendarEvent> {
     try {
       console.log('updateCalendarEvent called with updates:', updates);
@@ -164,6 +173,7 @@ export class CalendarEventsService {
         }),
         ...(updates.parentGroupEventId !== undefined && { parent_group_event_id: updates.parentGroupEventId }),
         ...(updates.taskId !== undefined && { task_id: updates.taskId }),
+        ...(updates.reminder !== undefined && { reminder: updates.reminder ?? undefined }),
       };
 
       console.log('CalendarEventsService updateData:', updateData);
@@ -217,6 +227,7 @@ export class CalendarEventsService {
         recurrenceRule: event.recurrence_rule,
         isGroupEvent: event.is_group_event || undefined,
         isTaskReservationSpace: event.is_group_event ? event.is_task_reservation_space : undefined,
+        reminder: event.reminder,
       });
       createdEventIds.push(clonedEvent.id);
 
@@ -245,6 +256,7 @@ export class CalendarEventsService {
           isAllDay: child.all_day || false,
           recurrenceRule: child.recurrence_rule,
           parentGroupEventId: clonedEvent.id,
+          reminder: child.reminder,
         });
         createdEventIds.push(clonedChild.id);
         clonedChildren.push(clonedChild);
@@ -352,7 +364,8 @@ export class CalendarEventsService {
       return { isValid: false, error: 'Missing recurrence pattern' };
     }
 
-    const occurrenceStartTime = (eventToDelete as any).clickedOccurrenceDate ?? new Date(eventToDelete.start_time);
+    // The calendar passes the clicked date as text
+    const occurrenceStartTime = new Date((eventToDelete as any).clickedOccurrenceDate ?? eventToDelete.start_time);
 
     if (!isValid(occurrenceStartTime)) {
       return { isValid: false, error: "Cannot process delete: invalid event date." };
@@ -482,6 +495,7 @@ export class CalendarEventsService {
       recurrence_rule: serializeRecurrencePattern({ ...recurrencePattern, endDate: originalRecurrenceEndDate }),
       recurrence_exception: eventToDelete.recurrence_exception,
       import_uid: eventToDelete.import_uid,
+      reminder: eventToDelete.reminder,
     };
 
     try {
@@ -593,6 +607,7 @@ export class CalendarEventsService {
           end_time: endTime.toISOString(),
           recurrence_rule: data.recurrence_rule,
           recurrence_exception: data.recurrence_exception,
+          reminder: data.reminder,
           created_at: record.created_at, 
           updated_at: record.updated_at || new Date().toISOString(),
         };
@@ -638,7 +653,7 @@ export class CalendarEventsService {
       }
     }
 
-    const occurrenceDateForFutureDelete = (masterEvent as any).clickedOccurrenceDate ?? new Date(masterEvent.start_time);
+    const occurrenceDateForFutureDelete = new Date((masterEvent as any).clickedOccurrenceDate ?? masterEvent.start_time);
 
     if (!isValid(occurrenceDateForFutureDelete)) {
       return { success: false, error: "Cannot process delete: invalid event date." };
@@ -766,6 +781,7 @@ export class CalendarEventsService {
           parent_group_event_id: masterEvent.parent_group_event_id,
           // Preserve is_group_event flag
           is_group_event: masterEvent.is_group_event || false,
+          reminder: changedReminder(modifiedEventData, masterEvent),
         };
 
         await this.backend.calendarEvents.update(updateData);
@@ -845,7 +861,8 @@ export class CalendarEventsService {
         end_time: newEndTime.toISOString(),
         all_day: modifiedEventData.isAllDay ?? modifiedEventData.all_day ?? masterEvent.all_day ?? false,
         is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
-        parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id
+        parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
+        reminder: changedReminder(modifiedEventData, masterEvent),
       };
 
       const rawSingleEventRecord = await this.backend.calendarEvents.create(singleEventData);
@@ -885,7 +902,8 @@ export class CalendarEventsService {
         updated_at: singleEventRecord.updated_at || new Date().toISOString(),
         // Preserve group event properties
         is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
-        parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id
+        parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
+        reminder: singleEventData.reminder,
       };
       updatedEvents.push(newSingleEvent);
 
@@ -907,7 +925,8 @@ export class CalendarEventsService {
           updated_at: createResult.newEvent.record.updated_at || new Date().toISOString(),
           // Preserve group event properties from master
           is_group_event: masterEvent.is_group_event ?? false,
-          parent_group_event_id: masterEvent.parent_group_event_id
+          parent_group_event_id: masterEvent.parent_group_event_id,
+          reminder: masterEvent.reminder,
         };
         updatedEvents.push(newRecurringEvent);
       }
@@ -988,6 +1007,7 @@ export class CalendarEventsService {
           parent_group_event_id: masterEvent.parent_group_event_id,
           // Preserve is_group_event flag
           is_group_event: masterEvent.is_group_event || false,
+          reminder: changedReminder(modifiedEventData, masterEvent),
         };
 
         await this.backend.calendarEvents.update(updateData);
@@ -1067,6 +1087,7 @@ export class CalendarEventsService {
         parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
         recurrence_rule: serializeRecurrencePattern(shiftRecurrencePattern(recurrencePattern!, dateOffsetDays)),
         recurrence_exception: shiftDates(masterEvent.recurrence_exception, dateOffsetDays),
+        reminder: changedReminder(modifiedEventData, masterEvent),
       };
 
       const rawNewEventRecord = await this.backend.calendarEvents.create(newRecurringEventData);
@@ -1108,7 +1129,8 @@ export class CalendarEventsService {
         updated_at: newEventRecord.updated_at || new Date().toISOString(),
         // Preserve group event properties
         is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
-        parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id
+        parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
+        reminder: newRecurringEventData.reminder,
       };
       updatedEvents.push(newRecurringEvent);
 
@@ -1256,7 +1278,8 @@ export class CalendarEventsService {
         is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
         parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
         recurrence_rule: newRecurrenceRule,
-        ...(newRecurrenceException && { recurrence_exception: newRecurrenceException })
+        ...(newRecurrenceException && { recurrence_exception: newRecurrenceException }),
+        reminder: changedReminder(modifiedEventData, masterEvent),
       };
 
       await this.backend.calendarEvents.update(eventData);
@@ -1275,7 +1298,8 @@ export class CalendarEventsService {
           is_group_event: modifiedEventData.isGroupEvent ?? modifiedEventData.is_group_event ?? masterEvent.is_group_event ?? false,
           parent_group_event_id: modifiedEventData.parentGroupEventId ?? modifiedEventData.parent_group_event_id ?? masterEvent.parent_group_event_id,
           recurrence_rule: newRecurrenceRule,
-        ...(newRecurrenceException && { recurrence_exception: newRecurrenceException }),
+          ...(newRecurrenceException && { recurrence_exception: newRecurrenceException }),
+          reminder: eventData.reminder,
           updated_at: new Date().toISOString()
         } : event
       );

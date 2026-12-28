@@ -1,3 +1,5 @@
+import type { ReminderChoice, ReminderSettings } from '@/utils/reminders/reminders';
+
 /**
  * Type definitions for backend API interactions
  */
@@ -392,6 +394,8 @@ export interface CalendarEventDecrypted {
   created_at: string;
   updated_at: string;
   user_id: string;
+  /** Its own reminder; without one, the choice in the settings applies. */
+  reminder?: ReminderChoice;
 }
 
 
@@ -430,6 +434,7 @@ export interface CreateCalendarEventDecryptedRequest {
   parent_group_event_id?: string;
   task_id?: string;
   import_uid?: string;
+  reminder?: ReminderChoice;
 }
 
 export interface UpdateCalendarEventDecryptedRequest {
@@ -447,6 +452,8 @@ export interface UpdateCalendarEventDecryptedRequest {
   is_task_reservation_space?: boolean;
   parent_group_event_id?: string;
   task_id?: string;
+  /** Present but undefined: back to the choice in the settings. */
+  reminder?: ReminderChoice;
 }
 
 export interface CountdownEncrypted {
@@ -554,6 +561,7 @@ export interface UserSettingsDecrypted {
   taskClickBehavior?: TaskClickBehavior;
   weekStartsOn?: WeekStartDay;
   language?: Language;
+  reminders?: Partial<ReminderSettings>;
 }
 
 export interface UpdateUserSettingsRequest {

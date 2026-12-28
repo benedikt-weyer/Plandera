@@ -15,9 +15,11 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Calendar, CalendarEvent, RecurrenceFrequency } from '@/utils/calendar/calendar-types';
 import { getRecurrencePattern } from '@/utils/calendar/eventDataProcessing';
-import { format, parse, isValid, addMinutes, addDays } from 'date-fns';
+import { format, parse, isValid, addMinutes, addDays, differenceInCalendarDays, endOfDay } from 'date-fns';
 import { ChevronLeft, ChevronRight, Link2, ListTodo, Timer, Trash2 } from 'lucide-react';
 import { CountdownDecrypted, ProjectDecrypted } from '@/utils/api/types';
+import { ReminderSelect } from '@/components/reminder-select';
+import { useReminderSettings } from '@/stores/settings-store';
 import { EventTaskProjectPicker } from './event-task-project-picker';
 
 import { z } from 'zod';
@@ -58,7 +60,9 @@ export const eventFormSchema = z.object({
   isTaskReservationSpace: z.boolean().default(false),
   parentGroupEventId: z.string().optional(),
   // Task linkage
-  taskId: z.string().optional()
+  taskId: z.string().optional(),
+  // Null: the choice in the settings
+  reminder: z.union([z.number(), z.literal('none')]).nullable().default(null),
 }).refine(data => {
   // For all-day events, we don't need time validation
   if (data.isAllDay) {
@@ -191,6 +195,7 @@ export function CalendarEventDialog({
   onCreateCountdown,
 }: CalendarEventDialogProps) {
   const { t } = useTranslation();
+  const reminders = useReminderSettings();
   
   // Determine which calendar ID to use
   const initialCalendarId = selectedEvent?.calendar_id ?? defaultCalendarId ?? 
@@ -238,7 +243,8 @@ export function CalendarEventDialog({
       recurrenceInterval: selectedEvent ? (getRecurrencePattern(selectedEvent)?.interval ?? 1) : 1,
       isGroupEvent: selectedEvent?.is_group_event ?? false,
       isTaskReservationSpace: selectedEvent?.is_task_reservation_space ?? false,
-      parentGroupEventId: selectedEvent?.parent_group_event_id ?? undefined
+      parentGroupEventId: selectedEvent?.parent_group_event_id ?? undefined,
+      reminder: selectedEvent?.reminder ?? null,
     }
   });
 
@@ -271,7 +277,8 @@ export function CalendarEventDialog({
       recurrenceInterval: selectedEvent ? (getRecurrencePattern(selectedEvent)?.interval ?? 1) : 1,
       isGroupEvent: selectedEvent?.is_group_event ?? false,
       isTaskReservationSpace: selectedEvent?.is_task_reservation_space ?? false,
-      parentGroupEventId: selectedEvent?.parent_group_event_id ?? undefined
+      parentGroupEventId: selectedEvent?.parent_group_event_id ?? undefined,
+      reminder: selectedEvent?.reminder ?? null,
     });
   }, [selectedEvent, form, calendars, defaultCalendarId]);
 
@@ -412,67 +419,52 @@ export function CalendarEventDialog({
   // Get the end time options
   const endTimeOptions = getEndTimeOptions();
 
+  // The form shows the dates of the event it was opened with, which for a series is its first one.
+  const occurrenceStart = (event: CalendarEvent) =>
+    new Date((event as { clickedOccurrenceDate?: string | Date }).clickedOccurrenceDate ?? event.start_time);
+
+  /** The form's values for one date of the series: moved by as many days as in the form, at the form's times. */
+  const seriesChanges = (values: EventFormValues, occurrence: Date) => {
+    const formStart = combineDateAndTime(values.startDate, values.isAllDay ? '00:00' : values.startTime);
+    const formEnd = values.isAllDay
+      ? endOfDay(combineDateAndTime(values.endDate, '00:00'))
+      : combineDateAndTime(values.endDate, values.endTime);
+    const days = differenceInCalendarDays(occurrence, new Date(selectedEvent?.start_time ?? occurrence));
+    return {
+      title: values.title,
+      description: values.description,
+      location: values.location,
+      calendarId: values.calendarId,
+      isAllDay: values.isAllDay,
+      start_time: addDays(formStart, days).toISOString(),
+      end_time: addDays(formEnd, days).toISOString(),
+      isGroupEvent: values.isGroupEvent,
+      isTaskReservationSpace: values.isTaskReservationSpace,
+      parentGroupEventId: values.parentGroupEventId,
+      recurrenceFrequency: values.recurrenceFrequency,
+      recurrenceEndDate: values.recurrenceEndDate,
+      recurrenceInterval: values.recurrenceInterval,
+      daysOfWeek: values.daysOfWeek,
+      reminder: values.reminder,
+    };
+  };
+
   // Handlers for recurring event modification
   const handleModifyThisOccurrenceConfirmed = async (event: CalendarEvent) => {
     if (pendingModificationData && onModifyThisOccurrence) {
-      const modifiedData = {
-        title: pendingModificationData.title,
-        description: pendingModificationData.description,
-        location: pendingModificationData.location,
-        calendarId: pendingModificationData.calendarId,
-        startTime: combineDateAndTime(pendingModificationData.startDate, pendingModificationData.startTime || '00:00'),
-        endTime: combineDateAndTime(pendingModificationData.endDate, pendingModificationData.endTime || '23:59'),
-        isGroupEvent: pendingModificationData.isGroupEvent,
-        isTaskReservationSpace: pendingModificationData.isTaskReservationSpace,
-        parentGroupEventId: pendingModificationData.parentGroupEventId,
-        recurrenceFrequency: pendingModificationData.recurrenceFrequency,
-        recurrenceEndDate: pendingModificationData.recurrenceEndDate,
-        recurrenceInterval: pendingModificationData.recurrenceInterval,
-        daysOfWeek: pendingModificationData.daysOfWeek
-      };
-      await onModifyThisOccurrence(event, modifiedData);
+      await onModifyThisOccurrence(event, seriesChanges(pendingModificationData, occurrenceStart(event)));
     }
   };
 
   const handleModifyThisAndFutureConfirmed = async (event: CalendarEvent) => {
     if (pendingModificationData && onModifyThisAndFuture) {
-      const modifiedData = {
-        title: pendingModificationData.title,
-        description: pendingModificationData.description,
-        location: pendingModificationData.location,
-        calendarId: pendingModificationData.calendarId,
-        startTime: combineDateAndTime(pendingModificationData.startDate, pendingModificationData.startTime || '00:00'),
-        endTime: combineDateAndTime(pendingModificationData.endDate, pendingModificationData.endTime || '23:59'),
-        isGroupEvent: pendingModificationData.isGroupEvent,
-        isTaskReservationSpace: pendingModificationData.isTaskReservationSpace,
-        parentGroupEventId: pendingModificationData.parentGroupEventId,
-        recurrenceFrequency: pendingModificationData.recurrenceFrequency,
-        recurrenceEndDate: pendingModificationData.recurrenceEndDate,
-        recurrenceInterval: pendingModificationData.recurrenceInterval,
-        daysOfWeek: pendingModificationData.daysOfWeek
-      };
-      await onModifyThisAndFuture(event, modifiedData);
+      await onModifyThisAndFuture(event, seriesChanges(pendingModificationData, occurrenceStart(event)));
     }
   };
 
   const handleModifyAllInSeriesConfirmed = async (event: CalendarEvent) => {
     if (pendingModificationData && onModifyAllInSeries) {
-      const modifiedData = {
-        title: pendingModificationData.title,
-        description: pendingModificationData.description,
-        location: pendingModificationData.location,
-        calendarId: pendingModificationData.calendarId,
-        startTime: combineDateAndTime(pendingModificationData.startDate, pendingModificationData.startTime || '00:00'),
-        endTime: combineDateAndTime(pendingModificationData.endDate, pendingModificationData.endTime || '23:59'),
-        isGroupEvent: pendingModificationData.isGroupEvent,
-        isTaskReservationSpace: pendingModificationData.isTaskReservationSpace,
-        parentGroupEventId: pendingModificationData.parentGroupEventId,
-        recurrenceFrequency: pendingModificationData.recurrenceFrequency,
-        recurrenceEndDate: pendingModificationData.recurrenceEndDate,
-        recurrenceInterval: pendingModificationData.recurrenceInterval,
-        daysOfWeek: pendingModificationData.daysOfWeek
-      };
-      await onModifyAllInSeries(event, modifiedData);
+      await onModifyAllInSeries(event, seriesChanges(pendingModificationData, new Date(event.start_time)));
     }
   };
 
@@ -866,6 +858,26 @@ export function CalendarEventDialog({
                 </>
               )}
             </div>
+
+            {/* Reminder: events from a feed are read-only and follow the settings */}
+            {!isReadOnly && reminders.enabled && (
+              <FormField
+                control={form.control}
+                name="reminder"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel htmlFor="event-reminder">{t('reminders.reminder')}</FormLabel>
+                    <ReminderSelect
+                      id="event-reminder"
+                      value={field.value ?? null}
+                      onChange={field.onChange}
+                      standard={reminders.beforeEvents}
+                      dayTime={form.watch('isAllDay') ? reminders.dayTime : undefined}
+                    />
+                  </FormItem>
+                )}
+              />
+            )}
 
             {/* Event Group Settings */}
             {!isReadOnly && (

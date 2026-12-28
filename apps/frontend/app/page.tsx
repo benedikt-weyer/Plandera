@@ -37,6 +37,7 @@ import { useCalendar } from '@/stores/calendar-store';
 import { useWeekStartDay } from '@/stores/settings-store';
 import { TaskAutoplanAssignment } from '@/utils/calendar/task-reservation-utils';
 import { AppLoadingScreen } from '@/components/app-loading-screen';
+import { useReminderStore } from '@/stores/reminder-store';
 import { CountdownOverviewDialog } from '@/components/countdowns/countdown-overview-dialog';
 
 
@@ -194,8 +195,19 @@ function SchedulerPageContent() {
       }
     });
 
+    // Events changed on another device: a tab left open would remind at the old time otherwise
+    const eventSubscription = backend.calendarEvents.subscribe(({ eventType, new: changed, old }) => {
+      if (eventType === 'DELETE') {
+        if (old) setCalendarEvents(prev => prev.filter(event => event.id !== old.id));
+      } else if (changed) {
+        setCalendarEvents(prev => prev.some(event => event.id === changed.id)
+          ? prev.map(event => event.id === changed.id ? changed : event)
+          : [...prev, changed]);
+      }
+    });
+
     // Store subscriptions for cleanup
-    subscriptionsRef.current = [canDoSubscription, projectSubscription];
+    subscriptionsRef.current = [canDoSubscription, projectSubscription, eventSubscription];
 
     // Cleanup function
     return () => {
@@ -589,6 +601,17 @@ function SchedulerPageContent() {
     
     loadCalendarData();
   }, [schedulerPageService, setError, syncVersion]);
+
+  // Reminders are shown by the app shell, also while another page is open
+  const setReminderData = useReminderStore((state) => state.setData);
+  useEffect(() => {
+    if (isLoadingCalendar || isLoadingTasks) return;
+    const visible = new Set(calendars.filter((calendar) => calendar.is_visible).map((calendar) => calendar.id));
+    setReminderData({
+      events: [...calendarEvents, ...icsEvents].filter((event) => visible.has(event.calendar_id)),
+      tasks,
+    });
+  }, [isLoadingCalendar, isLoadingTasks, calendars, calendarEvents, icsEvents, tasks, setReminderData]);
 
   const handleCreateCountdown = useCallback(async (
     input: { eventId: string; target: 'start' | 'end'; taskId?: string },
