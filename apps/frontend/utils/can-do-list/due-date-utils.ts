@@ -25,7 +25,7 @@ export function parseDueDateFromContent(content: string): ParsedDueDate {
     const fullMatch = match[0]; // e.g., "#due2024-12-25"
     const dateString = match[1]; // e.g., "2024-12-25"
     
-    const parsedDate = new Date(dateString + 'T00:00:00.000Z');
+    const parsedDate = new Date(dateString + 'T00:00:00');
     if (!isNaN(parsedDate.getTime())) {
       dueDate = parsedDate;
       cleanedContent = cleanedContent.replace(fullMatch, '').trim();
