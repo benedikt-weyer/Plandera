@@ -89,6 +89,9 @@ both are listed in `transpilePackages` in `apps/frontend/next.config.ts` because
   (`/api/auth/recovery/open`) and then runs the normal password change. Every password change, `upgradeKdf`
   included, reseals it for the new `cryptKey`; `rotate-password` refuses a request without the new seals. Without the
   password and the phrase the data is lost; the server can open nothing.
+- A password change revokes all earlier sessions. Other tabs of the same browser take over the new session from
+  localStorage (`adoptStoredSession`). New passwords need `MIN_PASSWORD_LENGTH` characters (`utils/auth/password.ts`);
+  only the browser can check that, the server never sees the password.
 
 `encryptBlobWithPassword` / `decryptBlobWithPassword` in the same file are unrelated to account E2EE: plain
 Web Crypto PBKDF2 + AES-GCM for password-protected export files.

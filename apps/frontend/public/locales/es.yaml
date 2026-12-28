@@ -493,6 +493,19 @@ reminders:
   several: "{count} recordatorios"
   more: "y {count} más"
 
+password:
+  title: "Contraseña"
+  description: "Con ella inicia sesión y protege el cifrado de sus entradas. Al cambiarla se cierra la sesión en sus otros dispositivos; sus entradas y su frase de recuperación siguen siendo válidas."
+  exportHint: "Las exportaciones cifradas anteriores al cambio ya no se podrán importar. Si guarda una como copia de seguridad, exporte de nuevo después del cambio."
+  current: "Contraseña actual"
+  minLength: "Al menos {count} caracteres"
+  change: "Cambiar contraseña"
+  changing: "Cambiando contraseña..."
+  changed: "Contraseña cambiada. Se ha cerrado la sesión en sus otros dispositivos."
+  noConnection: "No se puede conectar con el servidor. No se ha cambiado nada."
+  wrong: "La contraseña actual no es correcta."
+  unsavedChanges: "Algunos cambios aún no se han guardado en el servidor. Conéctese e inténtelo de nuevo."
+
 recovery:
   title: Frase de recuperación
   description: "12 palabras que le permiten establecer una nueva contraseña si olvida la suya. Sin ellas, olvidar la contraseña significa perder sus entradas: están cifradas y nosotros tampoco podemos abrirlas."

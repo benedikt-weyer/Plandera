@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getBackend } from '@/utils/api/backend-interface';
+import { passwordErrorText } from '@/utils/auth/password';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import { createRecoveryKey } from '@/utils/cryptography/recovery';
 import { recoveryKeyToWords, RECOVERY_PHRASE_WORDS } from '@/utils/cryptography/recovery-phrase';
@@ -59,7 +60,7 @@ export function RecoverySetup({ password: knownPassword, hideHeading, onDone, on
     const result = await getBackend().auth.setRecoveryKey?.(password, recoveryKey);
     setSaving(false);
     if (!result || result.error) {
-      setError(result?.error ?? t('recovery.saveFailed'));
+      setError(result?.error ? passwordErrorText(t, result.error) : t('recovery.saveFailed'));
       return;
     }
     onDone();

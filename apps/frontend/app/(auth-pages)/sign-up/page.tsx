@@ -1,6 +1,7 @@
 'use client';
 
 import { signUpClient } from "@/utils/auth/auth-client";
+import { MIN_PASSWORD_LENGTH } from "@/utils/auth/password";
 import { FormMessage as AuthFormMessage, Message } from "@/components/auth/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 // Define the schema for form validation
 const signUpSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+  password: z.string().min(MIN_PASSWORD_LENGTH, { message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` }),
   confirmPassword: z.string().min(1, { message: "Please confirm your password" })
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
@@ -124,7 +125,7 @@ function SignUpForm() {
                     id="new-password"
                     type="password" 
                     autoComplete="new-password"
-                    placeholder="Your password" 
+                    placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
                     {...field} 
                   />
                 </FormControl>

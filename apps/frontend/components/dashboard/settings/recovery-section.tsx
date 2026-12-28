@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRecoveryStore } from '@/stores/recovery-store';
 import { getBackend } from '@/utils/api/backend-interface';
+import { passwordErrorText } from '@/utils/auth/password';
 import { useLanguage } from '@/utils/context/LanguageContext';
 import { recoveryKeyToWords } from '@/utils/cryptography/recovery-phrase';
 
@@ -38,7 +39,7 @@ export function RecoverySection() {
   const remove = async (password: string) => {
     const result = await getBackend().auth.removeRecoveryKey?.(password);
     if (!result || result.error) {
-      toast.error(result?.error ?? t('recovery.saveFailed'));
+      toast.error(result?.error ? passwordErrorText(t, result.error) : t('recovery.saveFailed'));
       return;
     }
     toast.success(t('recovery.removed'));

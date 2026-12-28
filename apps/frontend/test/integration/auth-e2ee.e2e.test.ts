@@ -467,7 +467,13 @@ run('auth and E2EE against a live backend', () => {
       const replaced = await sealForRecovery(createRecoveryKey(), next.cryptKey);
       expect((await api('/api/auth/rotate-password', { token, body: { ...rotation, recovery: replaced } })).status).toBe(409);
 
+      // Another tab of the same browser: it shares the storage, but keeps its tokens in memory.
+      const otherTab = new RustBackendImpl(BASE, BASE.replace(/^http/, 'ws') + '/ws');
+      expect((await otherTab.auth.signIn({ email: recoveryEmail, password: firstPassword })).error).toBeNull();
       expect((await device.auth.updatePassword({ currentPassword: firstPassword, password: 'changed once' })).error).toBeNull();
+      const session = store.get('auth_session');
+      expect(await otherTab.auth.getRecoveryStatus()).toMatchObject({ createdAt: expect.any(String) });
+      expect(store.get('auth_session')).toBe(session);
       expect((await recover(phraseKey)).status).toBe(200);
       expect((await device.auth.revealRecoveryKey('changed once')).recoveryKey).toEqual(phraseKey);
     }, 60_000);

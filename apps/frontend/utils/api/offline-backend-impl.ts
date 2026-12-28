@@ -18,6 +18,7 @@
 import type { OfflineOperation, OfflineRecordStore } from '@e2ee-lib/offline-provider/records';
 
 import { BackendInterface } from './backend-interface';
+import { UNSAVED_CHANGES } from '../auth/password';
 import { ApiError } from './api-error';
 import {
   ApiResponse,
@@ -667,7 +668,7 @@ export class OfflineBackendImpl implements BackendInterface {
         await this.sync();
       }
       if (await this.store.hasPendingOperations()) {
-        return { error: 'Some changes are not saved to the server yet. Go online and try again.' };
+        return { error: UNSAVED_CHANGES };
       }
       const result = await this.remote.auth.updatePassword(request);
       if (!result.error) {
@@ -695,7 +696,7 @@ export class OfflineBackendImpl implements BackendInterface {
           this.markOnline();
           await this.sync();
           if (await this.store.hasPendingOperations()) {
-            throw new Error('Some changes are not saved to the server yet. Go online and try again.');
+            throw new Error(UNSAVED_CHANGES);
           }
         },
       });

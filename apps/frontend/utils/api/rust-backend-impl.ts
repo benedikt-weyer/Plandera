@@ -20,6 +20,7 @@ import {
   verifyApiUserPin,
   type CryptKey,
 } from '../cryptography/encryption';
+import { WRONG_PASSWORD } from '../auth/password';
 import { deriveAccountCredentials, LATEST_KDF_VERSION } from '../cryptography/kdf';
 import {
   deriveRecoveryAuthKey,
@@ -104,6 +105,8 @@ class RustBackendImpl implements BackendInterface {
   private ws: WebSocket | null = null;
   private authToken: string | null = null;
   private refreshToken: string | null = null;
+  /** Whom this tab is signed in as; another tab may have stored someone else's session since. */
+  private principalId: string | null = null;
   private connectionId: string | null = null;
   private subscriptions: Map<string, (payload: RealtimeMessage<any>) => void> = new Map();
   private authStateCallbacks: Set<(event: string, session: AuthSession | null) => void> = new Set();
@@ -120,6 +123,7 @@ class RustBackendImpl implements BackendInterface {
     // Only initialize on client side
     if (typeof window !== 'undefined') {
       this.restoreAuthToken();
+      this.principalId = this.readStoredSession()?.currentPrincipal.id ?? null;
       // Remove the async timeout - let components handle their own auth checks
     }
   }
@@ -221,6 +225,7 @@ class RustBackendImpl implements BackendInterface {
   }
 
   private storeSession(session: AuthSession): void {
+    this.principalId = session.currentPrincipal.id;
     try {
       localStorage.setItem('auth_session', JSON.stringify(session));
     } catch (e) {
@@ -321,6 +326,26 @@ class RustBackendImpl implements BackendInterface {
     return response.json();
   }
 
+  /**
+   * Takes over the newer session another tab stored for the same account. After
+   * a password change there, this tab's tokens are revoked; signing out would
+   * delete the shared session and sign out the other tab too.
+   */
+  private adoptStoredSession(): boolean {
+    const session = this.readStoredSession();
+    if (
+      !session?.refresh_token ||
+      session.refresh_token === this.refreshToken ||
+      session.currentPrincipal.id !== this.principalId
+    ) {
+      return false;
+    }
+    this.authToken = session.access_token;
+    this.refreshToken = session.refresh_token;
+    this.authStateCallbacks.forEach((callback) => callback('SIGNED_IN', session));
+    return true;
+  }
+
   /** Coalesces concurrent 401s into a single refresh call. */
   private async refreshAccessToken(): Promise<boolean> {
     if (!this.refreshToken) {
@@ -330,6 +355,9 @@ class RustBackendImpl implements BackendInterface {
     if (!this.refreshPromise) {
       this.refreshPromise = (async () => {
         try {
+          if (this.adoptStoredSession()) {
+            return true;
+          }
           const response = await fetch(`${this.baseUrl}/api/auth/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -337,6 +365,9 @@ class RustBackendImpl implements BackendInterface {
           });
 
           if (!response.ok) {
+            if (this.adoptStoredSession()) {
+              return true;
+            }
             this.clearAuthToken();
             this.authStateCallbacks.forEach((callback) => callback('SIGNED_OUT', null));
             return false;
@@ -1017,7 +1048,7 @@ class RustBackendImpl implements BackendInterface {
     const current = await deriveAccountCredentials(session.user.email, password, saltHex, kdfVersion);
     const storedCryptKey = getStoredCryptKey();
     if (!storedCryptKey || cryptKeyToHex(storedCryptKey) !== cryptKeyToHex(current.cryptKey)) {
-      throw new Error('The current password is wrong.');
+      throw new Error(WRONG_PASSWORD);
     }
     return current;
   }

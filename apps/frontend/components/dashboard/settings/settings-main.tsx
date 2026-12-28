@@ -11,6 +11,7 @@ import { DeleteSection } from './delete-section';
 import { FixSection } from './fix-section';
 import { PreferencesSection } from './preferences-section';
 import { RemindersSection } from './reminders-section';
+import { PasswordSection } from './password-section';
 import { RecoverySection } from './recovery-section';
 import { ApiUsersSection } from './api-users-section';
 import { StatusSection } from './status-section';
@@ -56,6 +57,7 @@ export function SettingsMain() {
         <TabsContent value="preferences" className="space-y-4">
           <PreferencesSection />
           <RemindersSection />
+          <PasswordSection />
           <RecoverySection />
         </TabsContent>
 

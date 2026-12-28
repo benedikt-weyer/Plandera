@@ -77,7 +77,7 @@ describe('RecoverySetup', () => {
     const field = screen.getByLabelText('recovery.enterPassword');
     fireEvent.change(field, { target: { value: 'wrong' } });
     fireEvent.click(screen.getByText('common.continue'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('The current password is wrong.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('password.wrong');
     expect(screen.queryByRole('listitem')).toBeNull();
 
     fireEvent.change(field, { target: { value: 'right' } });

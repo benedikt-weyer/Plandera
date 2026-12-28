@@ -565,15 +565,6 @@ export async function importDecryptedUserData(data: DecryptedExportData): Promis
   }
 }
 
-// Change user password
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const backend = getBackend();
-  const { error } = await backend.auth.updatePassword({ currentPassword, password: newPassword });
-  if (error) {
-    throw new Error(error);
-  }
-}
-
 /** Deletes the account with all its data and signs out. */
 export async function deleteAccount(): Promise<void> {
   const backend = getBackend();

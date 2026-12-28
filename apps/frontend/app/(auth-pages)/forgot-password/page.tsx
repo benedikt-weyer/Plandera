@@ -9,10 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getBackend } from '@/utils/api/backend-interface';
+import { MIN_PASSWORD_LENGTH, newPasswordProblem, passwordErrorText } from '@/utils/auth/password';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import { splitRecoveryPhrase, wordsToRecoveryKey } from '@/utils/cryptography/recovery-phrase';
-
-const MIN_PASSWORD_LENGTH = 6;
 
 /** A new password with the recovery phrase. Afterwards it offers a new phrase; the old one works until then. */
 export default function ForgotPassword() {
@@ -37,12 +36,9 @@ export default function ForgotPassword() {
       setError(t('recovery.invalidPhrase'));
       return;
     }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(t('recovery.passwordTooShort', { count: String(MIN_PASSWORD_LENGTH) }));
-      return;
-    }
-    if (password !== confirmation) {
-      setError(t('recovery.passwordsDiffer'));
+    const problem = newPasswordProblem(t, password, confirmation);
+    if (problem) {
+      setError(problem);
       return;
     }
     setBusy(true);
@@ -50,7 +46,8 @@ export default function ForgotPassword() {
     const result = await getBackend().auth.recoverAccount?.({ email, recoveryKey, newPassword: password });
     setBusy(false);
     if (!result || result.error) {
-      setError(result?.notRecognized ? t('recovery.notRecognized') : (result?.error ?? t('recovery.saveFailed')));
+      const reason = result?.error ? passwordErrorText(t, result.error) : t('recovery.saveFailed');
+      setError(result?.notRecognized ? t('recovery.notRecognized') : reason);
       return;
     }
     setRecovered(true);
@@ -95,6 +92,7 @@ export default function ForgotPassword() {
           type="password"
           autoComplete="new-password"
           required
+          placeholder={t('password.minLength', { count: String(MIN_PASSWORD_LENGTH) })}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />

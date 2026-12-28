@@ -493,6 +493,19 @@ reminders:
   several: "{count} reminders"
   more: "and {count} more"
 
+password:
+  title: "Password"
+  description: "It signs you in and protects the encryption of your entries. When you change it, your other devices are signed out; your entries and your recovery phrase stay valid."
+  exportHint: "Encrypted exports from before the change can't be imported afterwards. If you keep one as a backup, export again after the change."
+  current: "Current password"
+  minLength: "At least {count} characters"
+  change: "Change password"
+  changing: "Changing password..."
+  changed: "Password changed. Your other devices are signed out."
+  noConnection: "The server can't be reached. Nothing was changed."
+  wrong: "The current password is wrong."
+  unsavedChanges: "Some changes are not saved to the server yet. Go online and try again."
+
 recovery:
   title: Recovery phrase
   description: "12 words that let you set a new password if you forget yours. Without them, a forgotten password means your entries are lost: they are encrypted, and we cannot open them either."

@@ -57,37 +57,6 @@ export const signInClient = async (formData: FormData): Promise<{ error?: string
   }
 };
 
-export const resetPasswordClient = async (formData: FormData): Promise<{ error?: string; success?: string }> => {
-  const currentPassword = formData.get("currentPassword") as string;
-  const password = formData.get("password") as string;
-  const confirmPassword = formData.get("confirmPassword") as string;
-
-  if (!currentPassword || !password || !confirmPassword) {
-    return { error: "Current password, new password and confirmation are required" };
-  }
-
-  if (password !== confirmPassword) {
-    return { error: "Passwords do not match" };
-  }
-
-  try {
-    const backend = getBackend();
-    const { error } = await backend.auth.updatePassword({
-      currentPassword,
-      password,
-    });
-
-    if (error) {
-      return { error };
-    }
-
-    return { success: "Password updated" };
-  } catch (error) {
-    console.error("Update password error:", error);
-    return { error: "An error occurred while updating password" };
-  }
-};
-
 export const signOutClient = async (): Promise<{ error?: string; success?: boolean }> => {
   try {
     const backend = getBackend();

@@ -493,6 +493,19 @@ reminders:
   several: "{count} Erinnerungen"
   more: "und {count} weitere"
 
+password:
+  title: "Passwort"
+  description: "Damit melden Sie sich an, und es schützt die Verschlüsselung Ihrer Einträge. Wenn Sie es ändern, werden Ihre anderen Geräte abgemeldet; Ihre Einträge und Ihre Wiederherstellungsphrase bleiben gültig."
+  exportHint: "Verschlüsselte Exporte von vor der Änderung lassen sich danach nicht mehr importieren. Wenn Sie einen als Sicherung aufbewahren, exportieren Sie nach der Änderung neu."
+  current: "Aktuelles Passwort"
+  minLength: "Mindestens {count} Zeichen"
+  change: "Passwort ändern"
+  changing: "Passwort wird geändert..."
+  changed: "Passwort geändert. Ihre anderen Geräte sind abgemeldet."
+  noConnection: "Der Server ist nicht erreichbar. Es wurde nichts geändert."
+  wrong: "Das aktuelle Passwort ist falsch."
+  unsavedChanges: "Einige Änderungen sind noch nicht auf dem Server gespeichert. Gehen Sie online und versuchen Sie es noch einmal."
+
 recovery:
   title: Wiederherstellungsphrase
   description: "12 Wörter, mit denen Sie ein neues Passwort setzen können, wenn Sie Ihres vergessen. Ohne sie sind Ihre Einträge bei einem vergessenen Passwort verloren: Sie sind verschlüsselt, und auch wir können sie nicht öffnen."
