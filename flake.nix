@@ -1,11 +1,12 @@
 {
-  description = "Development shell for Plandera";
+  description = "Development shells and desktop app of Plandera";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    crane.url = "github:ipetkov/crane";
   };
 
-  outputs = { nixpkgs, ... }:
+  outputs = { nixpkgs, crane, ... }:
     let
       systems = [
         "x86_64-linux"
@@ -52,11 +53,39 @@
           # The aapt2 that Gradle downloads does not run on NixOS
           GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/36.0.0/aapt2";
         };
+
+      # What apps/desktop loads while it runs, for its window and the graphics card
+      desktopLibs = pkgs: nixpkgs.lib.optionals pkgs.stdenv.isLinux (with pkgs; [
+        wayland
+        libxkbcommon
+        vulkan-loader
+        libGL
+        libx11
+        libxcursor
+        libxi
+        libxrandr
+      ]);
     in {
+      # nix build .#desktop, nix run .#desktop
+      packages = forAllSystems (system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in {
+          desktop = pkgs.callPackage ./apps/desktop/package.nix {
+            craneLib = crane.mkLib pkgs;
+            runtimeLibs = desktopLibs pkgs;
+          };
+        });
+
       devShells = forAllSystems (system:
         nixpkgs.lib.optionalAttrs (system != "aarch64-linux") { mobile = mobileShell system; } // (let
           pkgs = import nixpkgs { inherit system; };
         in {
+          desktop = pkgs.mkShell {
+            packages = with pkgs; [ rustc cargo rustfmt clippy rust-analyzer ];
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (desktopLibs pkgs);
+          };
+
           default = pkgs.mkShell {
             packages = with pkgs;
               [

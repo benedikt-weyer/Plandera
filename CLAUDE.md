@@ -166,6 +166,14 @@ web app's logic directly: `@/…` is `apps/frontend/…`. So code under `apps/fr
 must also run without a browser: no `document` or `window` unless guarded, and no imports from
 `components/`. After changing it, run `npx tsc --noEmit` and `npx vitest run` in `apps/mobile` too.
 
+### Desktop app (`apps/desktop/`, Rust with iced)
+
+Calendar and to-dos as a native app on the same account; a Cargo workspace of its own, see
+`apps/desktop/README.md`. Build it with `nix build .#desktop`, work on it in `nix develop .#desktop`. It
+cannot import the web app's code: `core/` repeats the encryption and the rules of `apps/frontend/utils`
+(recurrence, reminders, quick entry, sub-tasks). Change both together, renew `core/tests/web-vectors.json`
+and run `cargo test --workspace` there.
+
 ### Backend request flow
 
 `apps/backend/src/main.rs` wires two router groups: public (`/api/auth/register`, `/api/auth/login`,

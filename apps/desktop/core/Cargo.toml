@@ -1,0 +1,29 @@
+[package]
+name = "plandera-core"
+description = "What the desktop app does without its window: encryption, server, calendar rules"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+argon2.workspace = true
+chrono.workspace = true
+crypto_secretbox.workspace = true
+dirs.workspace = true
+futures.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+keyring.workspace = true
+ml-kem.workspace = true
+reqwest.workspace = true
+reqwest-websocket.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
