@@ -36,6 +36,11 @@ async function loadTranslations(): Promise<void> {
   }
 }
 
+/** For the phone app, which has the texts built in instead of fetching them. */
+export function setTranslations(translations: Translations): void {
+  translationsCache = translations;
+}
+
 // Get nested translation value using dot notation
 function getNestedValue(obj: TranslationObject, path: string): string | undefined {
   const keys = path.split('.');

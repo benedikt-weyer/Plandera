@@ -1,0 +1,5 @@
+# The app has its own lockfile, apart from the workspace above it: React Native
+# needs other versions of React and a flat node_modules, and the web app's image
+# build must not depend on any of that.
+packages:
+  - "."

@@ -1,5 +1,9 @@
 # Dependencies
 node_modules
+**/node_modules
+
+# Not part of any image
+apps/mobile
 npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*

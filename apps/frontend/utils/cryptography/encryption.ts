@@ -360,11 +360,16 @@ export const getStoredCryptKey = (): CryptKey | null => {
 
 export const clearStoredCryptKey = (): void => {
   localStorage.removeItem(CRYPT_KEY_STORAGE_KEY);
-  document.cookie = 'cryptKey=;path=/;max-age=0';
+  if (typeof document !== 'undefined') {
+    document.cookie = 'cryptKey=;path=/;max-age=0';
+  }
 };
 
 /** Earlier versions kept the key in a cookie; move it over once and delete the cookie. */
 function migrateLegacyCryptKeyCookie(): void {
+  if (typeof document === 'undefined') {
+    return; // The phone app has no cookies
+  }
   const match = LEGACY_CRYPT_KEY_COOKIE.exec(document.cookie);
   if (!match) {
     return;
@@ -389,13 +394,13 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function hexToBytes(hex: string): Uint8Array {
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < hex.length; i += 2) out[i / 2] = Number.parseInt(hex.slice(i, i + 2), 16);
   return out;
 }
 
-async function derivePasswordAesKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+async function derivePasswordAesKey(password: string, salt: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations: 210_000, hash: 'SHA-256' },

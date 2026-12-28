@@ -348,6 +348,7 @@ streamline-scheduler/
 │   │   └── websocket/      # WebSocket implementation
 │   ├── Cargo.toml
 │   └── Dockerfile          # Backend container
+├── apps/mobile/             # Android and iPhone app (React Native, see its README)
 ├── docker-compose.yml      # Complete stack deployment
 ├── nginx.conf              # Nginx configuration
 └── shell.nix               # Nix development environment

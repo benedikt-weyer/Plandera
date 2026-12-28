@@ -1,0 +1,22 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "jsxImportSource": "nativewind",
+    "types": ["nativewind/types"],
+    "paths": {
+      "@e2ee-lib/e2ee-auth/web": ["./src/platform/e2ee-auth.ts"],
+      "libsodium-wrappers-sumo": ["./src/platform/libsodium.ts"],
+      "@scure/bip39/wordlists/*": ["./node_modules/@scure/bip39/wordlists/*"],
+      "@/*": ["../frontend/*"],
+      "react": ["./node_modules/@types/react"],
+      "zustand": ["./node_modules/zustand"],
+      "date-fns": ["./node_modules/date-fns"],
+      "date-fns/locale": ["./node_modules/date-fns/locale"],
+      "js-yaml": ["./node_modules/@types/js-yaml"],
+      "@scure/bip39": ["./node_modules/@scure/bip39"],
+      "@e2ee-lib/offline-provider/records": ["./node_modules/@e2ee-lib/offline-provider/src/records.ts"]
+    }
+  },
+  "include": ["app", "src", "test", "index.ts", "nativewind-env.d.ts", "yaml.d.ts", ".expo/types/**/*.ts"]
+}

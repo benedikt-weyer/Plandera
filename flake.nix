@@ -14,9 +14,47 @@
         "aarch64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
+
+      # For building apps/mobile. The Android SDK is unfree and needs its license
+      # accepted, and Google has no command-line tools for aarch64-linux.
+      mobileShell = system:
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            config = {
+              allowUnfree = true;
+              android_sdk.accept_license = true;
+            };
+          };
+          android = pkgs.androidenv.composeAndroidPackages {
+            platformVersions = [ "36" ];
+            # 36: the app itself; 35: the Android Gradle Plugin's default for native
+            # modules that don't pin a version.
+            buildToolsVersions = [ "36.0.0" "35.0.0" ];
+            includeEmulator = true;
+            includeSystemImages = true;
+            systemImageTypes = [ "google_apis" ];
+            abiVersions = [ (if system == "aarch64-darwin" then "arm64-v8a" else "x86_64") ];
+            # Gradle cannot download these into the read-only Nix store. Keep in
+            # sync with ndkVersion in react-native's gradle/libs.versions.toml.
+            includeNDK = true;
+            ndkVersions = [ "27.1.12297006" ];
+            includeCmake = true;
+            cmakeVersions = [ "3.22.1" ];
+          };
+          sdkRoot = "${android.androidsdk}/libexec/android-sdk";
+        in
+        pkgs.mkShell {
+          packages = [ pkgs.nodejs_24 android.androidsdk pkgs.jdk17 ];
+          ANDROID_HOME = sdkRoot;
+          ANDROID_SDK_ROOT = sdkRoot;
+          JAVA_HOME = "${pkgs.jdk17}/lib/openjdk";
+          # The aapt2 that Gradle downloads does not run on NixOS
+          GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/36.0.0/aapt2";
+        };
     in {
       devShells = forAllSystems (system:
-        let
+        nixpkgs.lib.optionalAttrs (system != "aarch64-linux") { mobile = mobileShell system; } // (let
           pkgs = import nixpkgs { inherit system; };
         in {
           default = pkgs.mkShell {
@@ -79,6 +117,6 @@
               export VITE_BACKEND_URL="http://localhost:''${BACKEND_PORT:-3001}"
             '';
           };
-        });
+        }));
     };
 }

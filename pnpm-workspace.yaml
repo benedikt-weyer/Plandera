@@ -1,5 +1,7 @@
 packages:
   - "apps/*"
+  # The phone app has its own lockfile (see apps/mobile/pnpm-workspace.yaml).
+  - "!apps/mobile"
 
 allowBuilds:
   esbuild: true

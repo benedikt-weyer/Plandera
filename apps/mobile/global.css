@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Plandera's style guide. The slate is planned time, the blue only ever means done. */
+@layer base {
+  :root {
+    --page: 238 242 245;
+    --surface: 255 255 255;
+    --sunk: 227 233 237;
+    --ink: 38 49 58;
+    --ink-soft: 85 99 110;
+    --line: 213 220 226;
+    --line-strong: 116 130 141;
+    --action: 61 73 82;
+    --on-action: 255 255 255;
+    --done: 0 155 229;
+    --done-text: 0 109 163;
+    --done-wash: 220 241 251;
+    --alert: 179 50 28;
+    --alert-wash: 253 232 227;
+    --caution: 122 82 0;
+    --caution-wash: 253 240 207;
+  }
+
+  .dark:root {
+    --page: 22 29 35;
+    --surface: 31 40 48;
+    --sunk: 16 22 27;
+    --ink: 238 242 245;
+    --ink-soft: 169 182 192;
+    --line: 52 65 75;
+    --line-strong: 124 139 151;
+    --action: 238 242 245;
+    --on-action: 31 40 48;
+    --done: 0 155 229;
+    --done-text: 92 198 247;
+    --done-wash: 18 57 76;
+    --alert: 255 155 133;
+    --alert-wash: 67 32 26;
+    --caution: 245 205 120;
+    --caution-wash: 61 47 16;
+  }
+}

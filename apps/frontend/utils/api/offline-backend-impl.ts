@@ -133,7 +133,8 @@ export class OfflineBackendImpl implements BackendInterface {
       this.setStatus({ pendingChanges: this.store.getSnapshot().pendingOperationCount });
     });
 
-    if (typeof window !== 'undefined') {
+    // The phone app has a `window` without these events and calls sync() itself.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('online', () => {
         this.remote.reconnectRealtime?.();
         void this.sync();

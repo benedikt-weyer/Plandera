@@ -158,6 +158,14 @@ browser's install offer and tells how this browser installs (`useInstallWay`); t
 steps (`install-section.tsx`). Pages reach the screen's edges (`viewport-fit=cover`): use `safe-x` and
 `env(safe-area-inset-bottom)` for anything fixed there. `lib/theme-colors.ts` has to match `--background`.
 
+### Mobile app (`apps/mobile/`, React Native with Expo)
+
+Calendar and to-dos for Android and iPhone, on the same account. It is its own pnpm project (the root
+workspace excludes it) and builds in `nix develop .#mobile`; see `apps/mobile/README.md`. It imports the
+web app's logic directly: `@/…` is `apps/frontend/…`. So code under `apps/frontend/{utils,services,stores}`
+must also run without a browser: no `document` or `window` unless guarded, and no imports from
+`components/`. After changing it, run `npx tsc --noEmit` and `npx vitest run` in `apps/mobile` too.
+
 ### Backend request flow
 
 `apps/backend/src/main.rs` wires two router groups: public (`/api/auth/register`, `/api/auth/login`,
