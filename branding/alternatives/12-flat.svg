@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="440" height="440" viewBox="0 0 440 440">
+  <title>Plandera 12-flat</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Calendar" d="M74 24 C74 10.745 84.745 0 98 0 C111.255 0 122 10.745 122 24 L122 44 L318 44 L318 24 C318 10.745 328.745 0 342 0 C355.255 0 366 10.745 366 24 L366 44 L394 44 C419.405 44 440 64.595 440 90 L440 390 C440 415.405 419.405 436 394 436 L46 436 C20.595 436 0 415.405 0 390 L0 90 C0 64.595 20.595 44 46 44 L74 44 Z" fill="#3d4952"/>
+    <path id="Page" d="M72 124 L368 124 C383.464 124 396 136.536 396 152 L396 364 C396 379.464 383.464 392 368 392 L72 392 C56.536 392 44 379.464 44 364 L44 152 C44 136.536 56.536 124 72 124 Z" fill="#ffffff"/>
+    <circle id="Badge" cx="220" cy="258" r="110" fill="#009be5"/>
+    <polyline id="Check" points="164,250 201,295 275,213" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

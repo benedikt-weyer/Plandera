@@ -5,7 +5,7 @@
   "pdfCompatible": true,
   "pdf": {
     "mime": "application/pdf",
-    "data": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCA0NDAgNDQwXS9CbGVlZEJveFswIDAgNDQwIDQ0MF0vVHJpbUJveFswIDAgNDQwIDQ0MF0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDM3OS9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJx9UkmO3DAQu/sV/ECE2rS9IMDcJnmCgXQQdB+mL/l+wFKP7UMw8KFIg2SVSvqAQiD4xhIh2B+QYj5Na5uEo1mPapDi/Dda4HlDD1jgwapSelRtDSMWgmAOCHaoarEaIyBQs4uWzIISM0TgDtdxAvsEp8NtJGSyh2W+15r5ZM7UU93ayidYsTMWCJ0lpCoZj9yi1Bkz8WQqgU+hNASh9SU/fN5WmjeqW4I7TDJHLPnFuNJ2roWhZ8eLIzKHA/fXmGvF9+339mt73z7+c1Ga3/NGveZ1+ORm85AiJXRYTx5CRS91aLfF3Di7BHxa6onay3O6Qzh9y8rNJOAyVxbDuPqLNwnDvWWXe4Kj+enMwdbk+xenFEhp0kc4X1YZcwjznzeoCqwZHguJFovROrTOAxnMJOsOG1J6VU/qfrUkazm1C9xsCQ+H9xXEul8akLP54fic6asTrXv78R028BeKNyj+QFvAKm/RRGFz8kn1CtOO+/Zze/8HZdu28AplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwvVGl0bGUoUGxhbmRlcmEgaWNvbikvQ3JlYXRvcihWZWN0b3JDcmFmdCkvUHJvZHVjZXIoVmVjdG9yQ3JhZnQpL01vZERhdGUoRDoyMDI2MTIyMDAxMDYwNFopL0NyZWF0aW9uRGF0ZShEOjIwMjYxMjIwMDEwNjA0Wik+PgplbmRvYmoKNiAwIG9iago8PC9MZW5ndGggMTEzMS9UeXBlL01ldGFkYXRhL1N1YnR5cGUvWE1MPj4Kc3RyZWFtCjw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+PHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0ieG1wLXdyaXRlciI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iICB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iICB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgIHhtbG5zOnhtcFRQZz0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL3QvcGcvIiAgeG1sbnM6cGRmPSJodHRwOi8vbnMuYWRvYmUuY29tL3BkZi8xLjMvIiA+PGRjOnRpdGxlPjxyZGY6QWx0PjxyZGY6bGkgeG1sOmxhbmc9IngtZGVmYXVsdCI+UGxhbmRlcmEgaWNvbjwvcmRmOmxpPjwvcmRmOkFsdD48L2RjOnRpdGxlPjx4bXA6Q3JlYXRvclRvb2w+VmVjdG9yQ3JhZnQ8L3htcDpDcmVhdG9yVG9vbD48cGRmOlByb2R1Y2VyPlZlY3RvckNyYWZ0PC9wZGY6UHJvZHVjZXI+PGRjOmxhbmd1YWdlPjxyZGY6QmFnPjxyZGY6bGk+ZW4tVVM8L3JkZjpsaT48L3JkZjpCYWc+PC9kYzpsYW5ndWFnZT48eG1wOk1vZGlmeURhdGU+MjAyNi0xMi0yMFQwMTowNjowNCswMDowMDwveG1wOk1vZGlmeURhdGU+PHhtcDpDcmVhdGVEYXRlPjIwMjYtMTItMjBUMDE6MDY6MDQrMDA6MDA8L3htcDpDcmVhdGVEYXRlPjx4bXBUUGc6TlBhZ2VzPjE8L3htcFRQZzpOUGFnZXM+PGRjOmZvcm1hdD5hcHBsaWNhdGlvbi9wZGY8L2RjOmZvcm1hdD48eG1wTU06SW5zdGFuY2VJRD4rRmdnK1dpbkpWRkF0UzBubXdIZkpBPT08L3htcE1NOkluc3RhbmNlSUQ+PHhtcE1NOkRvY3VtZW50SUQ+K0ZnZytXaW5KVkZBdFMwbm13SGZKQT09PC94bXBNTTpEb2N1bWVudElEPjx4bXBNTTpSZW5kaXRpb25DbGFzcz5kZWZhdWx0PC94bXBNTTpSZW5kaXRpb25DbGFzcz48cGRmOlBERlZlcnNpb24+MS43PC9wZGY6UERGVmVyc2lvbj48L3JkZjpEZXNjcmlwdGlvbj48L3JkZjpSREY+PC94OnhtcG1ldGE+PD94cGFja2V0IGVuZD0iciI/PgplbmRzdHJlYW0KZW5kb2JqCjcgMCBvYmoKPDwvVmlld2VyUHJlZmVyZW5jZXM8PC9EaXNwbGF5RG9jVGl0bGUgdHJ1ZT4+L1R5cGUvQ2F0YWxvZy9QYWdlcyAxIDAgUi9NZXRhZGF0YSA2IDAgUi9MYW5nKGVuLVVTKT4+CmVuZG9iagp4cmVmCjAgOAowMDAwMDAwMDAwIDY1NTM1IGYNCjAwMDAwMDAwMTYgMDAwMDAgbg0KMDAwMDAwMDA2NyAwMDAwMCBuDQowMDAwMDAwMTIwIDAwMDAwIG4NCjAwMDAwMDAyNTkgMDAwMDAgbg0KMDAwMDAwMDcwNiAwMDAwMCBuDQowMDAwMDAwODQ5IDAwMDAwIG4NCjAwMDAwMDIwNTYgMDAwMDAgbg0KdHJhaWxlcgo8PC9TaXplIDgvUm9vdCA3IDAgUi9JbmZvIDUgMCBSL0lEWygrRmdnK1dpbkpWRkF0UzBubXdIZkpBPT0pKCtGZ2crV2luSlZGQXRTMG5td0hmSkE9PSldPj4Kc3RhcnR4cmVmCjIxNzEKJSVFT0Y="
+    "data": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCA0NDAgNDQwXS9CbGVlZEJveFswIDAgNDQwIDQ0MF0vVHJpbUJveFswIDAgNDQwIDQ0MF0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDY1My9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJy1VUuuFDEM3M8pfAEiO3YS5wRI7B4coSVAqGfx2HB9VHZPd/jovcUDzcJlTcp2dbnTzyTExPQOwYxpuxMXad17HQ1wVmSDuFSZnYcbff9C1smM7qTTAHYymcW4CTLU6VbatBl4Mm0BdDKOGpNJO46fPO1ZTTtO9wA7VY46XCNfiFltoyi/09VxYdgx53b7evt8e7o9/1Vt1dA4ASHbWiUuGrr7W9SOeqjVOX5XK57VxA+14r+qFaeFmNX+hdrXvZ1OTvcMO4lIqc3cyElqJfEyrEkfkSmGAhgwC8DncfwiCjOqIWwPsJNbFop02EUchmobouIJDluanizPAd8qVq2G2ow7aWsxBjLtfemMLOQChFyAc+qLCD0ol3ofaCetWSsfgIovZPHUDBCiAZbeJ9WPSV/WbakQum1Y4+nEpeVG98NjTo8x2WUVp8ecjXtk1Q6PO1Y/zB5/eOzpB7Y542Kwe3j6IA1DpfC32uHv2fAkxcrwW3XiYUFoxtVeTnvPxshCKUAoDZ8fQy97cVgAqQdYvcXfcPMkiqdcgNAb1l59T2ZuzWuSHReUADT3qs0AAepsUDwqSY3LquOFjYauxbpO2GkUUXtp2lkza7HWs5O2eEhAvR2ci60D74RH3NAIYKeWtWoeMFu4SFreh9EF1+HS/GJisGPyl+RL/A6V2h8q40uxqIxPSScxX1WmC/9bZawOwNl8Uan9MfmLJhOXuKAU70Hx6ayzQjaeT22D7olYy3TGVdz7iYRq5Ygb1aGFZWqLHOUuTmRtxGZ2UuHj5MXRplELcVt6II9NOjmPuV737uN7qlY6/SChDyT0jWRwGVQbXlNMp1R9lvj2dy9GVUYx2m+fbk8/AdYOtAUKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8L1RpdGxlKFBsYW5kZXJhIGljb24pL0NyZWF0b3IoVmVjdG9yQ3JhZnQpL1Byb2R1Y2VyKFZlY3RvckNyYWZ0KS9Nb2REYXRlKEQ6MjAyNjEyMjgxMTU3NTlaKS9DcmVhdGlvbkRhdGUoRDoyMDI2MTIyODExNTc1OVopPj4KZW5kb2JqCjYgMCBvYmoKPDwvTGVuZ3RoIDExMzEvVHlwZS9NZXRhZGF0YS9TdWJ0eXBlL1hNTD4+CnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49Iu+7vyIgaWQ9Ilc1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCI/Pjx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9InhtcC13cml0ZXIiPjxyZGY6UkRGIHhtbG5zOnJkZj0iaHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyI+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIiAgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiAgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iICB4bWxuczp4bXBUUGc9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC90L3BnLyIgIHhtbG5zOnBkZj0iaHR0cDovL25zLmFkb2JlLmNvbS9wZGYvMS4zLyIgPjxkYzp0aXRsZT48cmRmOkFsdD48cmRmOmxpIHhtbDpsYW5nPSJ4LWRlZmF1bHQiPlBsYW5kZXJhIGljb248L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48eG1wOkNyZWF0b3JUb29sPlZlY3RvckNyYWZ0PC94bXA6Q3JlYXRvclRvb2w+PHBkZjpQcm9kdWNlcj5WZWN0b3JDcmFmdDwvcGRmOlByb2R1Y2VyPjxkYzpsYW5ndWFnZT48cmRmOkJhZz48cmRmOmxpPmVuLVVTPC9yZGY6bGk+PC9yZGY6QmFnPjwvZGM6bGFuZ3VhZ2U+PHhtcDpNb2RpZnlEYXRlPjIwMjYtMTItMjhUMTE6NTc6NTkrMDA6MDA8L3htcDpNb2RpZnlEYXRlPjx4bXA6Q3JlYXRlRGF0ZT4yMDI2LTEyLTI4VDExOjU3OjU5KzAwOjAwPC94bXA6Q3JlYXRlRGF0ZT48eG1wVFBnOk5QYWdlcz4xPC94bXBUUGc6TlBhZ2VzPjxkYzpmb3JtYXQ+YXBwbGljYXRpb24vcGRmPC9kYzpmb3JtYXQ+PHhtcE1NOkluc3RhbmNlSUQ+SXFPcFhHVmJ1eUxSRXlNOGxjT2NYZz09PC94bXBNTTpJbnN0YW5jZUlEPjx4bXBNTTpEb2N1bWVudElEPklxT3BYR1ZidXlMUkV5TThsY09jWGc9PTwveG1wTU06RG9jdW1lbnRJRD48eG1wTU06UmVuZGl0aW9uQ2xhc3M+ZGVmYXVsdDwveG1wTU06UmVuZGl0aW9uQ2xhc3M+PHBkZjpQREZWZXJzaW9uPjEuNzwvcGRmOlBERlZlcnNpb24+PC9yZGY6RGVzY3JpcHRpb24+PC9yZGY6UkRGPjwveDp4bXBtZXRhPjw/eHBhY2tldCBlbmQ9InIiPz4KZW5kc3RyZWFtCmVuZG9iago3IDAgb2JqCjw8L1ZpZXdlclByZWZlcmVuY2VzPDwvRGlzcGxheURvY1RpdGxlIHRydWU+Pi9UeXBlL0NhdGFsb2cvUGFnZXMgMSAwIFIvTWV0YWRhdGEgNiAwIFIvTGFuZyhlbi1VUyk+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMDE2IDAwMDAwIG4NCjAwMDAwMDAwNjcgMDAwMDAgbg0KMDAwMDAwMDEyMCAwMDAwMCBuDQowMDAwMDAwMjU5IDAwMDAwIG4NCjAwMDAwMDA5ODAgMDAwMDAgbg0KMDAwMDAwMTEyMyAwMDAwMCBuDQowMDAwMDAyMzMwIDAwMDAwIG4NCnRyYWlsZXIKPDwvU2l6ZSA4L1Jvb3QgNyAwIFIvSW5mbyA1IDAgUi9JRFsoSXFPcFhHVmJ1eUxSRXlNOGxjT2NYZz09KShJcU9wWEdWYnV5TFJFeU04bGNPY1hnPT0pXT4+CnN0YXJ0eHJlZgoyNDQ1CiUlRU9G"
   },
   "document": {
     "version": 3,
@@ -40,7 +40,145 @@
           "printable": true,
           "children": [
             {
-              "id": 5,
+              "id": 2,
+              "name": "Edge",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.15686275,
+                        "g": 0.19215687,
+                        "b": 0.21960784
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            46.00000000000001,
+                            44.0
+                          ],
+                          "in": [
+                            20.594901507783504,
+                            44.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            394.0,
+                            44.0
+                          ],
+                          "out": [
+                            419.4050984922165,
+                            44.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            440.0,
+                            90.0
+                          ],
+                          "in": [
+                            440.0,
+                            64.5949015077835
+                          ]
+                        },
+                        {
+                          "p": [
+                            440.0,
+                            390.0
+                          ],
+                          "out": [
+                            440.0,
+                            415.4050984922165
+                          ]
+                        },
+                        {
+                          "p": [
+                            394.0,
+                            436.0
+                          ],
+                          "in": [
+                            419.4050984922165,
+                            436.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            46.00000000000001,
+                            436.0
+                          ],
+                          "out": [
+                            20.594901507783504,
+                            436.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            0.0,
+                            390.0
+                          ],
+                          "in": [
+                            0.0,
+                            415.4050984922165
+                          ]
+                        },
+                        {
+                          "p": [
+                            0.0,
+                            90.0
+                          ],
+                          "out": [
+                            0.0,
+                            64.5949015077835
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 440.0,
+                  "h": 392.0,
+                  "radii": [
+                    46.0,
+                    46.0,
+                    46.0,
+                    46.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    44.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 3,
               "name": "Calendar",
               "appearance": {
                 "items": [
@@ -73,14 +211,418 @@
                       "anchors": [
                         {
                           "p": [
+                            46.00000000000001,
+                            44.0
+                          ],
+                          "in": [
+                            20.594901507783504,
+                            44.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            394.0,
+                            44.0
+                          ],
+                          "out": [
+                            419.4050984922165,
+                            44.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            440.0,
+                            90.0
+                          ],
+                          "in": [
+                            440.0,
+                            64.5949015077835
+                          ]
+                        },
+                        {
+                          "p": [
+                            440.0,
+                            372.0
+                          ],
+                          "out": [
+                            440.0,
+                            397.4050984922165
+                          ]
+                        },
+                        {
+                          "p": [
+                            394.0,
+                            418.0
+                          ],
+                          "in": [
+                            419.4050984922165,
+                            418.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            46.00000000000001,
+                            418.0
+                          ],
+                          "out": [
+                            20.594901507783504,
+                            418.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            0.0,
+                            372.0
+                          ],
+                          "in": [
+                            0.0,
+                            397.4050984922165
+                          ]
+                        },
+                        {
+                          "p": [
+                            0.0,
+                            90.0
+                          ],
+                          "out": [
+                            0.0,
+                            64.5949015077835
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 440.0,
+                  "h": 374.0,
+                  "radii": [
+                    46.0,
+                    46.0,
+                    46.0,
+                    46.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    44.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 4,
+              "name": "Ring shadow 1",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.15686275,
+                        "g": 0.19215687,
+                        "b": 0.21960784
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            98.0,
+                            8.0
+                          ],
+                          "in": [
+                            84.74516600406096,
+                            8.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            98.0,
+                            8.0
+                          ],
+                          "out": [
+                            111.25483399593904,
+                            8.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            122.0,
+                            32.0
+                          ],
+                          "in": [
+                            122.0,
+                            18.745166004060955
+                          ]
+                        },
+                        {
+                          "p": [
+                            122.0,
+                            76.0
+                          ],
+                          "out": [
+                            122.0,
+                            89.25483399593904
+                          ]
+                        },
+                        {
+                          "p": [
+                            98.0,
+                            100.0
+                          ],
+                          "in": [
+                            111.25483399593904,
+                            100.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            98.0,
+                            100.0
+                          ],
+                          "out": [
+                            84.74516600406096,
+                            100.0
+                          ]
+                        },
+                        {
+                          "p": [
                             74.0,
-                            24.0
+                            76.0
+                          ],
+                          "in": [
+                            74.0,
+                            89.25483399593904
+                          ]
+                        },
+                        {
+                          "p": [
+                            74.0,
+                            32.0
                           ],
                           "out": [
                             74.0,
-                            10.745166004060955
+                            18.745166004060955
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 48.0,
+                  "h": 92.0,
+                  "radii": [
+                    24.0,
+                    24.0,
+                    24.0,
+                    24.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    74.0,
+                    8.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 5,
+              "name": "Ring shadow 2",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.15686275,
+                        "g": 0.19215687,
+                        "b": 0.21960784
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            342.0,
+                            8.0
+                          ],
+                          "in": [
+                            328.74516600406093,
+                            8.0
                           ]
                         },
+                        {
+                          "p": [
+                            342.0,
+                            8.0
+                          ],
+                          "out": [
+                            355.25483399593907,
+                            8.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            366.0,
+                            32.0
+                          ],
+                          "in": [
+                            366.0,
+                            18.745166004060955
+                          ]
+                        },
+                        {
+                          "p": [
+                            366.0,
+                            76.0
+                          ],
+                          "out": [
+                            366.0,
+                            89.25483399593904
+                          ]
+                        },
+                        {
+                          "p": [
+                            342.0,
+                            100.0
+                          ],
+                          "in": [
+                            355.25483399593907,
+                            100.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            342.0,
+                            100.0
+                          ],
+                          "out": [
+                            328.74516600406093,
+                            100.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            318.0,
+                            76.0
+                          ],
+                          "in": [
+                            318.0,
+                            89.25483399593904
+                          ]
+                        },
+                        {
+                          "p": [
+                            318.0,
+                            32.0
+                          ],
+                          "out": [
+                            318.0,
+                            18.745166004060955
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 48.0,
+                  "h": 92.0,
+                  "radii": [
+                    24.0,
+                    24.0,
+                    24.0,
+                    24.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    318.0,
+                    8.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 6,
+              "name": "Ring 1",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.41960785,
+                        "g": 0.4745098,
+                        "b": 0.52156866
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
                         {
                           "p": [
                             98.0,
@@ -89,12 +631,17 @@
                           "in": [
                             84.74516600406096,
                             0.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            98.0,
+                            0.0
                           ],
                           "out": [
                             111.25483399593904,
                             0.0
-                          ],
-                          "kind": "Smooth"
+                          ]
                         },
                         {
                           "p": [
@@ -109,25 +656,111 @@
                         {
                           "p": [
                             122.0,
-                            44.0
+                            64.0
+                          ],
+                          "out": [
+                            122.0,
+                            77.25483399593904
                           ]
                         },
                         {
                           "p": [
-                            318.0,
-                            44.0
+                            98.0,
+                            88.0
+                          ],
+                          "in": [
+                            111.25483399593904,
+                            88.0
                           ]
                         },
                         {
                           "p": [
-                            318.0,
+                            98.0,
+                            88.0
+                          ],
+                          "out": [
+                            84.74516600406096,
+                            88.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            74.0,
+                            64.0
+                          ],
+                          "in": [
+                            74.0,
+                            77.25483399593904
+                          ]
+                        },
+                        {
+                          "p": [
+                            74.0,
                             24.0
                           ],
                           "out": [
-                            318.0,
+                            74.0,
                             10.745166004060955
                           ]
-                        },
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 48.0,
+                  "h": 88.0,
+                  "radii": [
+                    24.0,
+                    24.0,
+                    24.0,
+                    24.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    74.0,
+                    0.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 7,
+              "name": "Ring 2",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.41960785,
+                        "g": 0.4745098,
+                        "b": 0.52156866
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
                         {
                           "p": [
                             342.0,
@@ -136,12 +769,17 @@
                           "in": [
                             328.74516600406093,
                             0.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            342.0,
+                            0.0
                           ],
                           "out": [
                             355.25483399593907,
                             0.0
-                          ],
-                          "kind": "Smooth"
+                          ]
                         },
                         {
                           "p": [
@@ -156,104 +794,219 @@
                         {
                           "p": [
                             366.0,
-                            44.0
-                          ]
-                        },
-                        {
-                          "p": [
-                            394.0,
-                            44.0
+                            64.0
                           ],
                           "out": [
-                            419.4050984922165,
-                            44.0
+                            366.0,
+                            77.25483399593904
                           ]
                         },
                         {
                           "p": [
-                            440.0,
-                            90.0
+                            342.0,
+                            88.0
                           ],
                           "in": [
-                            440.0,
-                            64.5949015077835
+                            355.25483399593907,
+                            88.0
                           ]
                         },
                         {
                           "p": [
-                            440.0,
-                            390.0
+                            342.0,
+                            88.0
                           ],
                           "out": [
-                            440.0,
-                            415.4050984922165
+                            328.74516600406093,
+                            88.0
                           ]
                         },
                         {
                           "p": [
-                            394.0,
-                            436.0
+                            318.0,
+                            64.0
                           ],
                           "in": [
-                            419.4050984922165,
-                            436.0
+                            318.0,
+                            77.25483399593904
                           ]
                         },
                         {
                           "p": [
-                            46.00000000000001,
-                            436.0
+                            318.0,
+                            24.0
                           ],
                           "out": [
-                            20.594901507783504,
-                            436.0
-                          ]
-                        },
-                        {
-                          "p": [
-                            0.0,
-                            390.0
-                          ],
-                          "in": [
-                            0.0,
-                            415.4050984922165
-                          ]
-                        },
-                        {
-                          "p": [
-                            0.0,
-                            90.0
-                          ],
-                          "out": [
-                            0.0,
-                            64.5949015077835
-                          ]
-                        },
-                        {
-                          "p": [
-                            46.00000000000001,
-                            44.0
-                          ],
-                          "in": [
-                            20.594901507783504,
-                            44.0
-                          ]
-                        },
-                        {
-                          "p": [
-                            74.0,
-                            44.0
+                            318.0,
+                            10.745166004060955
                           ]
                         }
                       ],
                       "closed": true
                     }
                   ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 48.0,
+                  "h": 88.0,
+                  "radii": [
+                    24.0,
+                    24.0,
+                    24.0,
+                    24.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    318.0,
+                    0.0
+                  ]
                 }
               }
             },
             {
-              "id": 6,
+              "id": 8,
+              "name": "Page shadow",
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.827451,
+                        "g": 0.85882354,
+                        "b": 0.88235295
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "none"
+                    },
+                    "width": 0.0
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            72.0,
+                            124.0
+                          ],
+                          "in": [
+                            56.53602700473778,
+                            124.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            368.0,
+                            124.0
+                          ],
+                          "out": [
+                            383.4639729952622,
+                            124.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            396.0,
+                            152.0
+                          ],
+                          "in": [
+                            396.0,
+                            136.53602700473778
+                          ]
+                        },
+                        {
+                          "p": [
+                            396.0,
+                            350.0
+                          ],
+                          "out": [
+                            396.0,
+                            365.4639729952622
+                          ]
+                        },
+                        {
+                          "p": [
+                            368.0,
+                            378.0
+                          ],
+                          "in": [
+                            383.4639729952622,
+                            378.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            72.0,
+                            378.0
+                          ],
+                          "out": [
+                            56.53602700473778,
+                            378.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            44.0,
+                            350.0
+                          ],
+                          "in": [
+                            44.0,
+                            365.4639729952622
+                          ]
+                        },
+                        {
+                          "p": [
+                            44.0,
+                            152.0
+                          ],
+                          "out": [
+                            44.0,
+                            136.53602700473778
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                },
+                "live": {
+                  "shape": "rectangle",
+                  "w": 352.0,
+                  "h": 254.0,
+                  "radii": [
+                    28.0,
+                    28.0,
+                    28.0,
+                    28.0
+                  ],
+                  "xf": [
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    44.0,
+                    124.0
+                  ]
+                }
+              }
+            },
+            {
+              "id": 9,
               "name": "Page",
               "appearance": {
                 "items": [
@@ -286,82 +1039,82 @@
                       "anchors": [
                         {
                           "p": [
-                            44.0,
-                            124.0
+                            72.0,
+                            136.0
                           ],
                           "in": [
-                            39.581722001353654,
-                            124.0
+                            56.53602700473778,
+                            136.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            368.0,
+                            136.0
+                          ],
+                          "out": [
+                            383.4639729952622,
+                            136.0
                           ]
                         },
                         {
                           "p": [
                             396.0,
-                            124.0
-                          ],
-                          "out": [
-                            400.4182779986464,
-                            124.0
-                          ]
-                        },
-                        {
-                          "p": [
-                            404.0,
-                            132.0
+                            164.0
                           ],
                           "in": [
-                            404.0,
-                            127.58172200135365
-                          ]
-                        },
-                        {
-                          "p": [
-                            404.0,
-                            392.0
-                          ],
-                          "out": [
-                            404.0,
-                            396.4182779986464
+                            396.0,
+                            148.53602700473778
                           ]
                         },
                         {
                           "p": [
                             396.0,
-                            400.0
+                            350.0
+                          ],
+                          "out": [
+                            396.0,
+                            365.4639729952622
+                          ]
+                        },
+                        {
+                          "p": [
+                            368.0,
+                            378.0
                           ],
                           "in": [
-                            400.4182779986464,
-                            400.0
+                            383.4639729952622,
+                            378.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            72.0,
+                            378.0
+                          ],
+                          "out": [
+                            56.53602700473778,
+                            378.0
                           ]
                         },
                         {
                           "p": [
                             44.0,
-                            400.0
-                          ],
-                          "out": [
-                            39.581722001353654,
-                            400.0
-                          ]
-                        },
-                        {
-                          "p": [
-                            36.0,
-                            392.0
+                            350.0
                           ],
                           "in": [
-                            36.0,
-                            396.4182779986464
+                            44.0,
+                            365.4639729952622
                           ]
                         },
                         {
                           "p": [
-                            36.0,
-                            132.0
+                            44.0,
+                            164.0
                           ],
                           "out": [
-                            36.0,
-                            127.58172200135365
+                            44.0,
+                            148.53602700473778
                           ]
                         }
                       ],
@@ -371,27 +1124,27 @@
                 },
                 "live": {
                   "shape": "rectangle",
-                  "w": 368.0,
-                  "h": 276.0,
+                  "w": 352.0,
+                  "h": 242.0,
                   "radii": [
-                    8.0,
-                    8.0,
-                    8.0,
-                    8.0
+                    28.0,
+                    28.0,
+                    28.0,
+                    28.0
                   ],
                   "xf": [
                     1.0,
                     0.0,
                     0.0,
                     1.0,
-                    36.0,
-                    124.0
+                    44.0,
+                    136.0
                   ]
                 }
               }
             },
             {
-              "id": 7,
+              "id": 10,
               "name": "Badge",
               "appearance": {
                 "items": [
@@ -424,61 +1177,61 @@
                       "anchors": [
                         {
                           "p": [
-                            110.0,
-                            262.0
+                            124.0,
+                            257.0
                           ],
                           "in": [
-                            110.0,
-                            322.7513224813873
+                            124.0,
+                            310.01933598375615
                           ],
                           "out": [
-                            110.0,
-                            201.2486775186127
+                            124.0,
+                            203.98066401624382
                           ],
                           "kind": "Smooth"
                         },
                         {
                           "p": [
                             220.0,
-                            152.0
+                            161.0
                           ],
                           "in": [
-                            159.2486775186127,
-                            152.0
+                            166.98066401624382,
+                            161.0
                           ],
                           "out": [
-                            280.7513224813873,
-                            152.0
+                            273.01933598375615,
+                            161.0
                           ],
                           "kind": "Smooth"
                         },
                         {
                           "p": [
-                            330.0,
-                            262.0
+                            316.0,
+                            257.0
                           ],
                           "in": [
-                            330.0,
-                            201.2486775186127
+                            316.0,
+                            203.98066401624382
                           ],
                           "out": [
-                            330.0,
-                            322.7513224813873
+                            316.0,
+                            310.01933598375615
                           ],
                           "kind": "Smooth"
                         },
                         {
                           "p": [
                             220.0,
-                            372.0
+                            353.0
                           ],
                           "in": [
-                            280.7513224813873,
-                            372.0
+                            273.01933598375615,
+                            353.0
                           ],
                           "out": [
-                            159.2486775186127,
-                            372.0
+                            166.98066401624382,
+                            353.0
                           ],
                           "kind": "Smooth"
                         }
@@ -489,8 +1242,8 @@
                 },
                 "live": {
                   "shape": "ellipse",
-                  "w": 220.0,
-                  "h": 220.0,
+                  "w": 192.0,
+                  "h": 192.0,
                   "pie": [
                     0.0,
                     360.0
@@ -500,14 +1253,14 @@
                     0.0,
                     0.0,
                     1.0,
-                    110.0,
-                    152.0
+                    124.0,
+                    161.0
                   ]
                 }
               }
             },
             {
-              "id": 8,
+              "id": 11,
               "name": "Check",
               "appearance": {
                 "items": [
@@ -528,7 +1281,7 @@
                         "b": 1.0
                       }
                     },
-                    "width": 28.0,
+                    "width": 24.6,
                     "cap": "Round",
                     "join": "Round"
                   }
@@ -542,20 +1295,20 @@
                       "anchors": [
                         {
                           "p": [
-                            164.0,
-                            254.0
+                            170.7,
+                            250.0
                           ]
                         },
                         {
                           "p": [
-                            201.0,
-                            299.0
+                            203.3,
+                            289.6
                           ]
                         },
                         {
                           "p": [
-                            275.0,
-                            217.0
+                            268.4,
+                            217.4
                           ]
                         }
                       ],
@@ -1501,7 +2254,7 @@
     },
     "raster_effects_ppi": 72.0,
     "images": {},
-    "next_id": 9,
+    "next_id": 12,
     "metadata": {
       "author": "",
       "authorTitle": "",
@@ -1511,7 +2264,7 @@
       "copyrightStatus": "unknown",
       "copyrightNotice": "",
       "copyrightUrl": "",
-      "created": 1797728764,
+      "created": 1798459079,
       "modified": null
     }
   },

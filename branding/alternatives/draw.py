@@ -1,5 +1,5 @@
 import json, subprocess, sys
-SL="#3d4952"; BL="#009be5"; WH="#ffffff"; LG="#d5dce2"; SL2="#5f6d78"
+SL="#3d4952"; BL="#009be5"; WH="#ffffff"; LG="#d5dce2"; SL2="#5f6d78"; SH="#d3dbe1"; DB="#007ab8"; DS="#283138"; RG="#6b7985"
 def fill(c): return [{"command":"paint.setFill","params":{"color":c}},{"command":"paint.setStroke","params":{"none":True}}]
 def strk(c,w,cap="round",join="round"): return [{"command":"paint.setFill","params":{"none":True}},{"command":"paint.setStroke","params":{"color":c}},{"command":"stroke.set","params":{"weight":w,"cap":cap,"join":join}}]
 def name(n): return [{"command":"object.setProps","params":{"name":n}}]
@@ -49,6 +49,21 @@ D["07-app-tile"]=(rect(0,0,440,440,100)+fill(BL)+name("Tile")+rect(92,116,256,23
 # 8 line icon
 D["08-line-icon"]=(rect(40,76,360,324,58)+strk(SL,32)+name("Calendar")+poly([(140,36),(140,112)])+strk(SL,32)+poly([(300,36),(300,112)])+strk(SL,32)
   +poly([(40,166),(400,166)])+strk(SL,32,"butt")+name("Header")+poly([(158,280),(204,324),(290,232)])+strk(BL,36)+name("Check"))
+# 9 raised: the flat icon (12) with a darker bottom edge and binder rings in front; 10 (the live icon) the same with a flat badge; 11 is 10, narrower
+def raised(w=440,ring=74):
+  x=(440-w)/2; r2=440-ring-48
+  return (rect(x,44,w,392,46)+fill(DS)+name("Edge")+rect(x,44,w,374,46)+fill(SL)+name("Calendar")
+  +rect(ring,8,48,92,24)+fill(DS)+name("Ring shadow 1")+rect(r2,8,48,92,24)+fill(DS)+name("Ring shadow 2")
+  +rect(ring,0,48,88,24)+fill(RG)+name("Ring 1")+rect(r2,0,48,88,24)+fill(RG)+name("Ring 2")
+  +rect(x+44,124,w-88,254,28)+fill(SH)+name("Page shadow")+rect(x+44,136,w-88,242,28)+fill(WH)+name("Page"))
+def badge(cy): return (circ(220,cy,96)+fill(BL)+name("Badge")
+  +poly([(170.7,cy-7),(203.3,cy+32.6),(268.4,cy-39.6)])+strk(WH,24.6)+name("Check"))
+D["09-raised"]=raised()+rect(124,154,192,204,96)+fill(DB)+name("Badge edge")+badge(250)
+D["10-raised-flat-badge"]=raised()+badge(257)
+D["11-raised-narrow"]=raised(400,88)+badge(257)
+# 12 flat: the raised icon's flat predecessor
+D["12-flat"]=(body()+rect(44,124,352,268,28)+fill(WH)+name("Page")+circ(220,258,110)+fill(BL)+name("Badge")
+  +poly([(164,250),(201,295),(275,213)])+strk(WH,28)+name("Check"))
 only=sys.argv[1:]
 for k,steps in D.items():
   if only and k not in only: continue
