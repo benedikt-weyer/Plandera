@@ -466,6 +466,7 @@ reminders:
     default: "Not allowed yet. Until then, reminders only appear inside Plandera."
     granted: "Allowed. Your device shows the reminders, with the titles."
     denied: "Blocked in the browser. Allow notifications for this site in your browser's settings. Until then, reminders only appear inside Plandera."
+    installFirst: "On iPhone and iPad, notifications only work once Plandera is on the home screen. Until then, reminders appear inside Plandera."
     unsupported: "This browser has no notifications. Reminders appear inside Plandera."
   allow: Allow notifications
   test: Send a test
@@ -492,6 +493,19 @@ reminders:
   due: "Due: {when}"
   several: "{count} reminders"
   more: "and {count} more"
+
+install:
+  title: "Install Plandera"
+  description: "Put Plandera on your home screen: it opens in its own window like an app, also without a connection."
+  install: "Install"
+  ios:
+    step1: "Tap the Share button in your browser."
+    step2: "Choose \"Add to Home Screen\" and confirm."
+    step3: "Open Plandera from the new icon and sign in there once more."
+  android:
+    step1: "Open your browser's menu."
+    step2: "Choose \"Install app\" or \"Add to Home screen\" and confirm."
+    step3: "Open Plandera from the new icon."
 
 password:
   title: "Password"

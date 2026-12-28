@@ -485,7 +485,7 @@ export function ImportSection({}: ImportSectionProps) {
       </div>
 
       {/* Action Buttons */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           onClick={handleDryRun}
           disabled={isDryRun || !importData}

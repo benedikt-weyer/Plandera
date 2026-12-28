@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useInstallWay } from '@/stores/install-store';
 import { useReminderSettings, useSettingsStore } from '@/stores/settings-store';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import { allowNotifications, notificationState, showNotification, type NotificationState } from '@/utils/reminders/notifications';
@@ -19,6 +20,7 @@ export function RemindersSection() {
   const updateSettings = useSettingsStore((state) => state.updateSettings);
   const loading = useSettingsStore((state) => state.loading);
   const { t } = useTranslation();
+  const installWay = useInstallWay();
   const [notifications, setNotifications] = useState<NotificationState>('default');
 
   useEffect(() => setNotifications(notificationState()), []);
@@ -61,7 +63,7 @@ export function RemindersSection() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-0.5">
                 <Label>{t('reminders.onThisDevice')}</Label>
-                <p className="max-w-prose text-sm text-muted-foreground">{t(`reminders.state.${notifications}`)}</p>
+                <p className="max-w-prose text-sm text-muted-foreground">{t(`reminders.state.${notifications === 'unsupported' && installWay === 'ios' ? 'installFirst' : notifications}`)}</p>
               </div>
               {notifications === 'default' && (
                 <Button onClick={async () => setNotifications(await allowNotifications())}>{t('reminders.allow')}</Button>

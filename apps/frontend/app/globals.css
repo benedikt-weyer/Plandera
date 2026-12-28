@@ -70,6 +70,23 @@
   }
 }
 
+@layer utilities {
+  /* Keeps clear of the notch when the phone is held sideways. */
+  .safe-x {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+/* iPhones zoom into a focused field with smaller text and stay zoomed. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* Override dnd-kit-sortable-tree borders */
 .sortable-tree-item,
 .sortable-tree-item > *,

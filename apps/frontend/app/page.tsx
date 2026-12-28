@@ -1167,7 +1167,7 @@ function SchedulerPageContent() {
           }}
           className="flex items-center gap-2"
         >
-          <LayoutList className="h-4 w-4" />
+          <LayoutList className="hidden h-4 w-4 sm:block" />
           <span>{t('tasks.canDoList')}</span>
         </Button>
         <ButtonGroupSeparator />
@@ -1184,7 +1184,7 @@ function SchedulerPageContent() {
           }}
           className="flex items-center gap-2"
         >
-          <CalendarIcon className="h-4 w-4" />
+          <CalendarIcon className="hidden h-4 w-4 sm:block" />
           <span>{t('calendar.calendar')}</span>
         </Button>
       </ButtonGroup>
@@ -1540,7 +1540,7 @@ export default function SchedulerPage() {
   return (
     <AuthGuard>
       <FlexyDNDProvider>
-        <div className="fixed top-[calc(4rem+var(--notices-height,0px))] left-0 right-0 bottom-0 overflow-hidden">
+        <div className="fixed top-[calc(4rem+var(--notices-height,0px))] left-0 right-0 bottom-0 safe-x pb-[env(safe-area-inset-bottom)] overflow-hidden">
           <ErrorProvider>
             <SchedulerPageContent />
           </ErrorProvider>

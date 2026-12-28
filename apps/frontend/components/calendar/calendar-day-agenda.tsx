@@ -43,7 +43,7 @@ export function CalendarDayAgenda({
   allEvents,
   openNewEventDialog,
   showFloatingAddButton = false,
-  floatingAddButtonClassName = "fixed bottom-6 right-6 md:hidden",
+  floatingAddButtonClassName = "fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 md:hidden",
 }: CalendarDayAgendaProps) {
   const [currentTime, setCurrentTime] = useState(new Date());
 

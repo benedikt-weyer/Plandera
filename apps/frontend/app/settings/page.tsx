@@ -15,7 +15,7 @@ export default function SettingsPage() {
   return (
     <AuthGuard>
       <ErrorProvider>
-        <div className="flex flex-col gap-6 mx-auto p-8 w-full max-w-4xl">
+        <div className="flex flex-col gap-6 mx-auto p-4 sm:p-8 w-full max-w-4xl">
           <div className="flex items-center gap-4">
             <Button
               variant="ghost"

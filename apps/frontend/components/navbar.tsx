@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/shadcn-utils';
 import { useSchedulerNav } from '@/contexts/scheduler-nav-context';
+import { useInstallWay } from '@/stores/install-store';
 import { useTranslation } from '@/utils/context/LanguageContext';
 import { getBackend } from '@/utils/api/backend-interface';
 import { AuthUser } from '@/utils/api/types';
@@ -27,6 +28,7 @@ export function Navbar({ themeSwitcher, authComponent }: Readonly<MobileNavbarPr
   const isSchedulerPage = pathname === '/';
   const { schedulerNavContent, schedulerNavActions } = useSchedulerNav();
   const { t } = useTranslation();
+  const installWay = useInstallWay();
 
   useEffect(() => {
     async function fetchUser() {
@@ -70,7 +72,7 @@ export function Navbar({ themeSwitcher, authComponent }: Readonly<MobileNavbarPr
   const username = user?.email?.split('@')[0] || 'User';
 
   return (
-    <nav className="w-full relative">
+    <nav className="safe-x w-full relative">
       {/* Backdrop blur overlay - only visible on mobile when menu is open */}
       <button
         type="button"
@@ -83,9 +85,9 @@ export function Navbar({ themeSwitcher, authComponent }: Readonly<MobileNavbarPr
       />
       
       {/* Desktop and Mobile Header */}
-      <div className="flex items-center h-16 px-4 md:px-6 lg:px-10 border-b border-b-foreground/10 relative z-50 bg-background">
+      <div className="flex items-center h-16 px-4 max-[340px]:px-2 md:px-6 lg:px-10 border-b border-b-foreground/10 relative z-50 bg-background">
         {/* Left side - Brand (links to scheduler) */}
-        <Link href="/" className="flex items-center gap-4 hover:opacity-80 transition-opacity">
+        <Link href="/" className="flex shrink-0 items-center gap-4 hover:opacity-80 transition-opacity max-[340px]:hidden">
           <Image src="/icon.png" alt={t('navbar.appName')} width={25} height={25} />
           <span className="font-bold text-xl md:text-2xl hidden md:inline">
             {t('navbar.appName')}
@@ -161,6 +163,12 @@ export function Navbar({ themeSwitcher, authComponent }: Readonly<MobileNavbarPr
               {isSettingsPage ? t('navbar.backToScheduler') : t('navbar.settings')}
             </NavLink>
           </div>
+          {/* The settings show how, at the top. */}
+          {user && installWay && !isSettingsPage && (
+            <NavLink href="/settings" className="w-full justify-start" onClick={closeMenu}>
+              {t('install.title')}
+            </NavLink>
+          )}
           
           {/* Theme switcher and auth in mobile menu */}
           <div className="flex items-center gap-2 pt-2 border-t border-border">

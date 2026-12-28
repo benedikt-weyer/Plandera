@@ -466,6 +466,7 @@ reminders:
     default: "Aún no permitidas. Hasta entonces, los recordatorios solo aparecen en Plandera."
     granted: "Permitidas. Tu dispositivo muestra los recordatorios, con los títulos."
     denied: "Bloqueadas en el navegador. Permite las notificaciones de este sitio en los ajustes del navegador. Hasta entonces, los recordatorios solo aparecen en Plandera."
+    installFirst: "En iPhone y iPad, las notificaciones solo funcionan cuando Plandera está en la pantalla de inicio. Hasta entonces, los recordatorios aparecen dentro de Plandera."
     unsupported: "Este navegador no tiene notificaciones. Los recordatorios aparecen en Plandera."
   allow: Permitir notificaciones
   test: Enviar una prueba
@@ -492,6 +493,19 @@ reminders:
   due: "Vence: {when}"
   several: "{count} recordatorios"
   more: "y {count} más"
+
+install:
+  title: "Instalar Plandera"
+  description: "Añada Plandera a su pantalla de inicio: se abre en su propia ventana como una aplicación, también sin conexión."
+  install: "Instalar"
+  ios:
+    step1: "Toque «Compartir» en su navegador."
+    step2: "Elija «Añadir a pantalla de inicio» y confirme."
+    step3: "Abra Plandera desde el nuevo icono e inicie sesión allí una vez más."
+  android:
+    step1: "Abra el menú de su navegador."
+    step2: "Elija «Instalar aplicación» o «Añadir a pantalla de inicio» y confirme."
+    step3: "Abra Plandera desde el nuevo icono."
 
 password:
   title: "Contraseña"

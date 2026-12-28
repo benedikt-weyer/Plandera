@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
 import HeaderAuth from "@/components/auth/header-auth";
@@ -10,6 +11,7 @@ import { ReminderRunner } from "@/components/reminder-runner";
 import { ThemeSwitcher } from "@/components/dashboard/theme-switcher";
 import { Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/ui/sonner";
+import { THEME_COLORS } from "@/lib/theme-colors";
 import { useLanguage } from "@/utils/context/LanguageContext";
 import { useSettingsStore } from "@/stores/settings-store";
 import "@/utils/api/init";
@@ -39,6 +41,15 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
       console.warn("Service worker registration failed:", error);
     });
   }, []);
+
+  // Browser bars and the phone's status bar follow the theme chosen in the app, not the system's.
+  const { resolvedTheme } = useTheme();
+  useEffect(() => {
+    if (!resolvedTheme) return;
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute("content", THEME_COLORS[resolvedTheme === "dark" ? "dark" : "light"]);
+    }
+  }, [resolvedTheme]);
 
   const isAppReady = isMounted && !isLanguageLoading && !isSettingsLoading;
 
@@ -70,7 +81,7 @@ export function AppBootstrap({ children }: AppBootstrapProps) {
         <PlanBanner />
         <RecoveryNotice />
       </Notices>
-      <main className="flex w-full flex-col items-center gap-20">{children}</main>
+      <main className="safe-x flex w-full flex-col items-center gap-20">{children}</main>
       <Toaster />
       <ReminderRunner />
       {showOverlay ? <AppLoadingScreen fadingOut={isFadingOut} /> : null}

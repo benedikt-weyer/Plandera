@@ -22,7 +22,7 @@ export function Notices({ children }: Readonly<{ children: ReactNode }>) {
   }, []);
 
   return (
-    <div ref={bars} className="w-full">
+    <div ref={bars} className="safe-x w-full">
       {children}
     </div>
   );

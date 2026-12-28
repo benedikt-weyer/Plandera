@@ -14,7 +14,7 @@ export async function allowNotifications(): Promise<NotificationState> {
 /** Whether the browser took it. */
 export async function showNotification(title: string, body: string, tag: string): Promise<boolean> {
   if (notificationState() !== 'granted') return false;
-  const options = { body, tag, icon: '/icon.png' };
+  const options = { body, tag, icon: '/icon.png', badge: '/icon-badge-96x96.png' };
   try {
     // Phones only allow notifications through the service worker (its click handler is in public/sw.js).
     const registration = await navigator.serviceWorker?.getRegistration();

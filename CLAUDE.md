@@ -151,6 +151,13 @@ ciphertext. It uses `OfflineRecordStore` from `@e2ee-lib/offline-provider/record
 `public/sw.js` (registered in production by `components/app-bootstrap.tsx`) caches the app shell so the app
 also opens offline; it never touches `/api/*` (except `/api/config`) or `/ws`.
 
+### Installable app
+
+`app/manifest.ts` plus the icons in `public/` (sources in `branding/README.md`). `stores/install-store.ts` keeps the
+browser's install offer and tells how this browser installs (`useInstallWay`); the settings show the button or the
+steps (`install-section.tsx`). Pages reach the screen's edges (`viewport-fit=cover`): use `safe-x` and
+`env(safe-area-inset-bottom)` for anything fixed there. `lib/theme-colors.ts` has to match `--background`.
+
 ### Backend request flow
 
 `apps/backend/src/main.rs` wires two router groups: public (`/api/auth/register`, `/api/auth/login`,

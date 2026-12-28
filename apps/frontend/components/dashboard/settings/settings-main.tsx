@@ -9,6 +9,7 @@ import { ImportSection } from './import-section';
 import { ImportCalendarsSection } from './import-calendars-section';
 import { DeleteSection } from './delete-section';
 import { FixSection } from './fix-section';
+import { InstallSection } from './install-section';
 import { PreferencesSection } from './preferences-section';
 import { RemindersSection } from './reminders-section';
 import { PasswordSection } from './password-section';
@@ -47,7 +48,7 @@ export function SettingsMain() {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="preferences" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="preferences">{t('settings.preferences')}</TabsTrigger>
           <TabsTrigger value="apiUsers">API Users</TabsTrigger>
           <TabsTrigger value="data">{t('settings.dataManagement')}</TabsTrigger>
@@ -55,6 +56,7 @@ export function SettingsMain() {
         </TabsList>
 
         <TabsContent value="preferences" className="space-y-4">
+          <InstallSection />
           <PreferencesSection />
           <RemindersSection />
           <PasswordSection />

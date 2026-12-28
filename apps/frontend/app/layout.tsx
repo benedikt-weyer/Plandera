@@ -5,6 +5,7 @@ import "./globals.css";
 import { SchedulerNavProvider } from "@/contexts/scheduler-nav-context";
 import { SettingsInitializer } from "@/components/settings-initializer";
 import { LanguageProvider } from "@/utils/context/LanguageContext";
+import { THEME_COLORS } from "@/lib/theme-colors";
 import { AppBootstrap } from "@/components/app-bootstrap";
 
 const geistSans = Geist({
@@ -25,8 +26,13 @@ export default async function RootLayout({
       <head>
         <title>Plandera</title>
         <meta name="description" content="Calendar and to-do list in one app, end-to-end encrypted" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* viewport-fit: the app reaches the screen's edges and keeps clear of notches itself (`safe-x`, env()). */}
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={THEME_COLORS.light} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={THEME_COLORS.dark} />
+        <meta name="apple-mobile-web-app-title" content="Plandera" />
         <link rel="icon" href="/icon.png" />
+        <link rel="apple-touch-icon" href="/icon-apple-180x180.png" />
       </head>
       <body className="bg-background text-foreground min-h-screen flex flex-col items-center">
         <ThemeProvider

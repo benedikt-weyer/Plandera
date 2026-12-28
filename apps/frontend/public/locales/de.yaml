@@ -466,6 +466,7 @@ reminders:
     default: "Noch nicht erlaubt. Bis dahin erscheinen Erinnerungen nur in Plandera."
     granted: "Erlaubt. Dieses Gerät zeigt die Erinnerungen an, mit den Titeln."
     denied: "Im Browser blockiert. In den Einstellungen des Browsers lassen sie sich für diese Seite erlauben. Bis dahin erscheinen Erinnerungen nur in Plandera."
+    installFirst: "Auf iPhone und iPad gibt es Benachrichtigungen erst, wenn Plandera auf dem Home-Bildschirm liegt. Bis dahin erscheinen Erinnerungen in Plandera."
     unsupported: "Dieser Browser kennt keine Benachrichtigungen. Erinnerungen erscheinen in Plandera."
   allow: Benachrichtigungen erlauben
   test: Test senden
@@ -492,6 +493,19 @@ reminders:
   due: "Fällig: {when}"
   several: "{count} Erinnerungen"
   more: "und {count} weitere"
+
+install:
+  title: "Plandera installieren"
+  description: "Legen Sie Plandera auf Ihren Startbildschirm: Es öffnet sich dann wie eine App in einem eigenen Fenster, auch ohne Verbindung."
+  install: "Installieren"
+  ios:
+    step1: "Tippen Sie in Ihrem Browser auf „Teilen“."
+    step2: "Wählen Sie „Zum Home-Bildschirm“ und bestätigen Sie."
+    step3: "Öffnen Sie Plandera über das neue Symbol und melden Sie sich dort noch einmal an."
+  android:
+    step1: "Öffnen Sie das Menü Ihres Browsers."
+    step2: "Wählen Sie „App installieren“ oder „Zum Startbildschirm hinzufügen“ und bestätigen Sie."
+    step3: "Öffnen Sie Plandera über das neue Symbol."
 
 password:
   title: "Passwort"
