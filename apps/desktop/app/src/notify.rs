@@ -68,6 +68,10 @@ pub fn notices(reminders: &[Reminder], today: chrono::NaiveDate) -> Vec<Notice> 
 
 /// Blocking: talks to the desktop.
 pub fn show(notices: &[Notice]) {
+    // Tests must not write on the desktop of whoever runs them
+    if cfg!(test) {
+        return;
+    }
     for notice in notices {
         // Notification servers read the body as markup
         let body = notice
