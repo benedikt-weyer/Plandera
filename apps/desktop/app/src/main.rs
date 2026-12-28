@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod carry;
 mod dialogs;
 mod fx;
 mod grid;
@@ -51,7 +52,7 @@ fn main() -> iced::Result {
         .font(iced_fonts::LUCIDE_FONT_BYTES)
         .antialiasing(true)
         .window(window::Settings {
-            size: Size::new(1240.0, 820.0),
+            size: Size::new(1360.0, 860.0),
             min_size: Some(Size::new(860.0, 560.0)),
             #[cfg(target_os = "linux")]
             platform_specific: window::settings::PlatformSpecific {

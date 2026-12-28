@@ -15,7 +15,7 @@ cd apps/desktop && cargo run
   window, so everything in it can be tested alone.
 - `app/` (`plandera-desktop`, program `plandera`): the window.
   - `app.rs`: state and messages; `pages.rs`: pages; `dialogs.rs`: windows inside the window; `grid.rs`:
-    the calendar, drawn on a canvas
+    the calendar, drawn on a canvas; `carry.rs`: to-dos that are dragged into it from beside it
   - `fx.rs`: all animations; `theme.rs`: the style guide's colours; `t.rs`: texts in three languages
 - `package.nix`: the Nix package with menu entry and icon
 

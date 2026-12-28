@@ -1,10 +1,10 @@
 //! Which events a day shows, where they stand, and how series are changed.
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, TimeDelta};
 use serde_json::{Map, Value, json};
 
 use crate::{
-    model::{Event, Reminder},
+    model::{Event, Reminder, Task},
     recurrence::{
         Frequency, Pattern, Time, day_of, end_of_day, from_local, is_exception, iso, shift_days,
         shift_time, start_of_day, to_local,
@@ -254,6 +254,36 @@ impl Draft {
         let rule = self.repeat.map(|repeat| repeat.pattern(None, 0));
         Change::Create(without_nulls(self.fields(self.span(), rule.as_ref())))
     }
+}
+
+/// The time to work on a to-do; an hour if it does not say how long it takes.
+pub fn plan(task: &Task, calendar_id: &str, start: Time) -> Event {
+    let minutes = task.duration_minutes.filter(|minutes| *minutes > 0);
+    Event {
+        id: "planned".into(),
+        occurrence: None,
+        title: task.content.clone(),
+        description: String::new(),
+        location: String::new(),
+        calendar_id: calendar_id.to_owned(),
+        start,
+        end: start + TimeDelta::minutes(minutes.unwrap_or(60)),
+        all_day: false,
+        repeats: None,
+        exceptions: Vec::new(),
+        is_group: false,
+        group_id: None,
+        task_id: Some(task.id.clone()),
+        reminder: None,
+    }
+}
+
+/// Saves what [`plan`] made; the event knows its to-do.
+pub fn create_planned(event: &Event) -> Change {
+    let draft = Draft::of(event);
+    let mut fields = draft.fields(draft.span(), None);
+    fields.insert("task_id".into(), event.task_id.clone().into());
+    Change::Create(without_nulls(fields))
 }
 
 fn without_nulls(mut fields: Map<String, Value>) -> Value {

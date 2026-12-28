@@ -1,7 +1,8 @@
 //! The calendar itself, drawn on canvases: the hours of days, the row above them, and the month.
 //!
 //! Events can be dragged to another time, stretched at their lower edge, and
-//! made by dragging over free time.
+//! made by dragging over free time. To-dos from beside the calendar can be
+//! let go on a time, on the row above the hours, or on a day of the month.
 
 use std::collections::HashMap;
 
@@ -49,6 +50,11 @@ pub enum Touch {
         start: Time,
         end: Time,
     },
+    /// The carried to-do was let go here.
+    Plan {
+        start: Time,
+        all_day: bool,
+    },
     Day(NaiveDate),
 }
 
@@ -65,6 +71,9 @@ pub struct Shown<'a> {
     /// Where the events come from: -1 left, 1 right, 0 below.
     pub direction: f32,
     pub editable: bool,
+    /// What the to-do that is dragged over the calendar would become.
+    pub carried: Option<Event>,
+    pub aimed: bool,
 }
 
 pub fn key(event: &Event) -> String {
@@ -163,6 +172,22 @@ impl Shown<'_> {
     pub fn header_height(&self) -> f32 {
         let lines = self.bars().iter().map(|bar| bar.1 + 1).max().unwrap_or(0);
         DAY_NAMES + LINE * lines.min(MAX_LINES) as f32 + 8.0
+    }
+
+    /// While a to-do is carried, the calendar only waits for where it is let go.
+    fn plan(input: &Input, landing: Option<(Time, bool)>) -> Option<Action<Message>> {
+        let Input::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) = input else {
+            return None;
+        };
+        let (start, all_day) = landing?;
+        Some(Action::publish(Message::Touch(Touch::Plan { start, all_day })).and_capture())
+    }
+
+    /// Marks where a carried to-do would land.
+    fn target(&self, frame: &mut Frame, bounds: Rectangle) {
+        let shape = Path::rounded_rectangle(bounds.position(), bounds.size(), 7.0.into());
+        frame.fill(&shape, alpha(self.colors.done, 0.14));
+        frame.stroke(&shape, stroke(self.colors.done, 1.5));
     }
 
     fn pill(&self, frame: &mut Frame, bounds: Rectangle, event: &Event, shown: f32, time: bool) {
@@ -317,6 +342,15 @@ impl Hours<'_> {
         from_local(day_of(day).and_time(time))
     }
 
+    /// Where a carried to-do would start: at the quarter of an hour under the pointer.
+    fn landing(&self, bounds: Rectangle, cursor: mouse::Cursor) -> Option<Time> {
+        let position = cursor
+            .position_in(bounds)
+            .filter(|position| position.x >= GUTTER)?;
+        let (column, minute) = self.at(position, bounds.width);
+        Some(self.time(column, minute.min(24 * 60 - STEP) / STEP * STEP))
+    }
+
     /// Where the dragged thing is now.
     fn dragged(&self, drag: &Drag, position: Point, width: f32) -> (Time, Time) {
         let (column, minute) = self.at(position, width);
@@ -392,6 +426,22 @@ impl canvas::Program<Message> for Hours<'_> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<Action<Message>> {
+        if self.0.carried.is_some() {
+            let landing = self.landing(bounds, cursor);
+            return match input {
+                Input::Mouse(mouse::Event::CursorMoved { .. })
+                    if landing.is_some() != self.0.aimed =>
+                {
+                    Some(Action::publish(Message::Aim(landing.is_some())))
+                }
+                Input::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                    if landing.is_none() =>
+                {
+                    Some(Action::publish(Message::Carry(None)))
+                }
+                input => Shown::plan(input, landing.map(|start| (start, false))),
+            };
+        }
         let Input::Mouse(input) = input else {
             return None;
         };
@@ -551,6 +601,22 @@ impl canvas::Program<Message> for Hours<'_> {
         }
 
         let mut top = Frame::new(renderer, bounds.size());
+        if let Some((event, start)) = self.0.carried.as_ref().zip(self.landing(bounds, cursor)) {
+            let end = start + (event.end - event.start);
+            let column = (day_of(start) - self.0.first).num_days() as f32;
+            let y = minutes(start) * HOUR / 60.0 + 1.0;
+            let height = (end - start).num_minutes().max(20) as f32 * HOUR / 60.0 - 2.0;
+            let ghost = Rectangle {
+                x: GUTTER + column * column_width + 3.0,
+                y,
+                width: column_width - 8.0,
+                height: height.min(bounds.height - y),
+            };
+            let shape = Path::rounded_rectangle(ghost.position(), ghost.size(), 7.0.into());
+            top.fill(&shape, c.surface);
+            block(&mut top, &self.0, event, ghost, 1.0, (start, end));
+            top.stroke(&shape, stroke(c.done, 1.5));
+        }
         if let Some((drag, position)) = moving {
             let (start, end) = self.dragged(&drag, position, bounds.width);
             let column = (day_of(start) - self.0.first)
@@ -607,6 +673,9 @@ impl canvas::Program<Message> for Hours<'_> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
+        if self.0.carried.is_some() {
+            return mouse::Interaction::Grabbing;
+        }
         if let Some(drag) = state.drag.filter(|drag| drag.moved) {
             return match drag.kind {
                 Kind::Move(_) => mouse::Interaction::Grabbing,
@@ -753,6 +822,14 @@ fn two_lines(name: &str, width: f32) -> Vec<String> {
 pub struct Header<'a>(pub Shown<'a>);
 
 impl Header<'_> {
+    fn column_at(&self, bounds: Rectangle, cursor: mouse::Cursor) -> Option<usize> {
+        let position = cursor
+            .position_in(bounds)
+            .filter(|position| position.x >= GUTTER)?;
+        let share = (position.x - GUTTER) / (bounds.width - GUTTER);
+        Some(((share * self.0.days as f32) as usize).min(self.0.days - 1))
+    }
+
     fn bars(&self, width: f32) -> Vec<(usize, usize, Rectangle)> {
         let column_width = (width - GUTTER) / self.0.days as f32;
         let bars = self.0.bars().into_iter().filter(|bar| bar.1 < MAX_LINES);
@@ -784,6 +861,13 @@ impl canvas::Program<Message> for Header<'_> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<Action<Message>> {
+        if self.0.carried.is_some() {
+            let column = self.column_at(bounds, cursor);
+            return Shown::plan(
+                input,
+                column.map(|column| (start_of_day(self.0.day(column)), true)),
+            );
+        }
         let position = cursor.position_in(bounds);
         let hit = position.and_then(|position| {
             self.bars(bounds.width)
@@ -820,11 +904,22 @@ impl canvas::Program<Message> for Header<'_> {
         renderer: &Renderer,
         _: &Theme,
         bounds: Rectangle,
-        _: mouse::Cursor,
+        cursor: mouse::Cursor,
     ) -> Vec<Geometry> {
         let c = self.0.colors;
         let mut frame = Frame::new(renderer, bounds.size());
         let column_width = (bounds.width - GUTTER) / self.0.days as f32;
+        if self.0.carried.is_some()
+            && let Some(column) = self.column_at(bounds, cursor)
+        {
+            let place = Rectangle {
+                x: GUTTER + column as f32 * column_width + 3.0,
+                y: 3.0,
+                width: column_width - 6.0,
+                height: bounds.height - 7.0,
+            };
+            self.0.target(&mut frame, place);
+        }
         for column in 0..self.0.days {
             let day = self.0.day(column);
             let is_today = day == self.0.today();
@@ -877,6 +972,9 @@ impl canvas::Program<Message> for Header<'_> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
+        if self.0.carried.is_some() {
+            return mouse::Interaction::Grabbing;
+        }
         match cursor.position_in(bounds) {
             Some(position)
                 if position.x >= GUTTER
@@ -951,6 +1049,11 @@ impl Month<'_> {
     fn index_at(&self, position: Point, size: Size) -> Option<usize> {
         (0..42).find(|index| self.cell(*index, size).contains(position))
     }
+
+    /// Where something new starts that has a day but no time.
+    fn morning(&self, index: usize) -> Option<Time> {
+        Some(from_local(self.0.day(index).and_hms_opt(9, 0, 0)?))
+    }
 }
 
 impl canvas::Program<Message> for Month<'_> {
@@ -963,11 +1066,22 @@ impl canvas::Program<Message> for Month<'_> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<Action<Message>> {
+        let position = cursor.position_in(bounds);
+        let index = position.and_then(|position| self.index_at(position, bounds.size()));
+        if self.0.carried.is_some() {
+            let landing = index.and_then(|index| self.morning(index));
+            return match input {
+                Input::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                    if landing.is_none() =>
+                {
+                    Some(Action::publish(Message::Carry(None)))
+                }
+                input => Shown::plan(input, landing.map(|start| (start, false))),
+            };
+        }
         let Input::Mouse(input) = input else {
             return None;
         };
-        let position = cursor.position_in(bounds);
-        let index = position.and_then(|position| self.index_at(position, bounds.size()));
         let hit = position.zip(index).and_then(|(position, index)| {
             self.chips(index, bounds.size())
                 .0
@@ -990,7 +1104,7 @@ impl canvas::Program<Message> for Month<'_> {
                         Touch::Day(day)
                     }
                     None => {
-                        let start = from_local(day.and_hms_opt(9, 0, 0)?);
+                        let start = self.morning(index)?;
                         Touch::Create {
                             start,
                             end: start + TimeDelta::hours(1),
@@ -1010,7 +1124,7 @@ impl canvas::Program<Message> for Month<'_> {
         renderer: &Renderer,
         _: &Theme,
         bounds: Rectangle,
-        _: mouse::Cursor,
+        cursor: mouse::Cursor,
     ) -> Vec<Geometry> {
         let c = self.0.colors;
         let mut frame = Frame::new(renderer, bounds.size());
@@ -1078,6 +1192,14 @@ impl canvas::Program<Message> for Month<'_> {
                 ));
             }
         }
+        if self.0.carried.is_some()
+            && let Some(index) = cursor
+                .position_in(bounds)
+                .and_then(|position| self.index_at(position, bounds.size()))
+        {
+            self.0
+                .target(&mut frame, self.cell(index, bounds.size()).shrink(2.0));
+        }
         vec![frame.into_geometry()]
     }
 
@@ -1087,6 +1209,9 @@ impl canvas::Program<Message> for Month<'_> {
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
+        if self.0.carried.is_some() {
+            return mouse::Interaction::Grabbing;
+        }
         let hit = cursor.position_in(bounds).and_then(|position| {
             let index = self.index_at(position, bounds.size())?;
             let on_number = position.y < self.cell(index, bounds.size()).y + 28.0;

@@ -6,8 +6,8 @@ use chrono::{NaiveDate, TimeDelta};
 use plandera_core::{
     api::{Row, Table},
     calendar::{
-        Change, Draft, Repeat, Scope, change_event, delete_event, events_between, events_on,
-        side_by_side,
+        Change, Draft, Repeat, Scope, change_event, create_planned, delete_event, events_between,
+        events_on, plan, side_by_side,
     },
     crypto::SealedRecord,
     model::{Data, Entry, Event, Project, Reminder, Settings, Task},
@@ -656,4 +656,20 @@ fn hidden_calendars_hide_their_events() {
     );
     assert!(data.visible_events().is_empty());
     assert_eq!(day_of(data.events[0].start), day("2026-03-02"));
+}
+
+#[test]
+fn a_planned_to_do_takes_as_long_as_it_says() {
+    let start = at("2026-12-28T10:00:00");
+    let long = task("paint", 0, json!({}), json!({ "duration_minutes": 90 }));
+    let Change::Create(data) = create_planned(&plan(&long, "work", start)) else {
+        panic!("makes a new event");
+    };
+    assert_eq!(
+        (&data["title"], &data["task_id"], &data["calendar_id"]),
+        (&json!("paint"), &json!("paint"), &json!("work"))
+    );
+    assert_eq!(data["end_time"], json!(iso(at("2026-12-28T11:30:00"))));
+    let unknown = plan(&task("call", 1, json!({}), json!({})), "work", start);
+    assert_eq!(unknown.end - unknown.start, TimeDelta::hours(1));
 }

@@ -148,6 +148,8 @@ texts! {
     add_task_hint: "#p5 priority, #d1h30m duration, #duetomorrow due, #day for My Day", "#p5 Priorität, #d1h30m Dauer, #duetomorrow fällig, #day für Mein Tag", "#p5 prioridad, #d1h30m duración, #duetomorrow vence, #day para Mi día";
     nothing_to_do: "Nothing to do here. Add a to-do above.", "Hier ist nichts zu tun. Oben können Sie eine Aufgabe hinzufügen.", "Aquí no hay nada que hacer. Arriba puede añadir una tarea.";
     nothing_recommended: "Nothing is waiting for you right now.", "Gerade wartet nichts auf Sie.", "Ahora mismo no hay nada pendiente.";
+    drag_hint: "Drag a to-do into the calendar to plan it", "Zum Einplanen in den Kalender ziehen", "Arrastre tareas al calendario";
+    tasks_beside: "To-dos beside the calendar", "Aufgaben neben dem Kalender", "Tareas junto al calendario";
     completed: "Completed ({count})", "Erledigt ({count})", "Completadas ({count})";
     search_projects: "Search projects", "Projekte suchen", "Buscar proyectos";
     no_project_found: "No project with this name.", "Kein Projekt mit diesem Namen.", "Ningún proyecto con este nombre.";

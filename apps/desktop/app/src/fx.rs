@@ -30,6 +30,8 @@ pub enum Key {
     /// A to-do being checked off.
     Done(String),
     ShowDone,
+    /// The to-dos beside the calendar after choosing another list.
+    List,
     /// A part of a dialog that folds out.
     Fold(&'static str),
 }
@@ -143,6 +145,10 @@ impl Fx {
         self.play(Key::Grid, 0.0, 1.0, 0.0, 0.5);
     }
 
+    pub fn enter_list(&mut self) {
+        self.play(Key::List, 0.0, 1.0, 0.0, 0.35);
+    }
+
     pub fn enter_dialog(&mut self) {
         self.play(Key::Dialog, 0.0, 1.0, 0.0, 0.24);
     }
@@ -159,7 +165,7 @@ impl Fx {
 
 /// The value of everything that was never touched.
 fn rest(key: &Key) -> f32 {
-    if matches!(key, Key::Section(_) | Key::Grid) {
+    if matches!(key, Key::Section(_) | Key::Grid | Key::List) {
         1.0
     } else {
         0.0

@@ -17,7 +17,7 @@ use iced::{
 use plandera_core::{
     account::{Account, Fresh, Live},
     api::{Access, ApiError, Table, sign_in},
-    calendar::{Draft, Scope, change_event, delete_event, events_between},
+    calendar::{Draft, Scope, change_event, create_planned, delete_event, events_between, plan},
     credentials,
     model::{Data, Delta, Entry, Event, Reminder, Settings},
     recurrence::{Time, day_of, end_of_day, iso, shift_days, start_of_day, start_of_week},
@@ -132,6 +132,15 @@ pub enum Message {
     ShowCompleted,
     EditTask(String),
 
+    /// Shows or hides the to-dos beside the calendar.
+    ToggleBeside,
+    /// Another list beside the calendar.
+    Beside(List),
+    /// A to-do is picked up, or let go outside of the calendar.
+    Carry(Option<String>),
+    /// Whether it is over the hours, which show where it would land.
+    Aim(bool),
+
     Dialog(dialogs::Change),
     SubmitDialog,
     DeleteInDialog,
@@ -181,7 +190,7 @@ pub struct App {
     pub direction: f32,
     /// The events on the screen, each date of a series on its own.
     pub shown: Vec<Event>,
-    /// A dragged event, where it was dropped, until it is saved.
+    /// A dragged event or to-do, where it was dropped, until it is saved.
     moving: Option<Event>,
 
     pub list: List,
@@ -190,6 +199,9 @@ pub struct App {
     /// To-dos that were just checked off; they stay until their animation is over.
     pub finishing: HashSet<String>,
     pub show_completed: bool,
+    /// The to-do that is dragged into the calendar.
+    pub carried: Option<String>,
+    pub aimed: bool,
 
     pub dialog: Option<Dialog>,
     closing: bool,
@@ -264,6 +276,9 @@ impl App {
         let mut fx = Fx::default();
         fx.still = prefs.less_motion;
         fx.ease(Key::ViewMarker, view_index(prefs.view), 0.0);
+        if !prefs.calendar_only {
+            fx.ease(Key::Fold("beside"), 1.0, 0.0);
+        }
         for project in &prefs.open_projects {
             fx.ease(Key::Open(project.clone()), 1.0, 0.0);
         }
@@ -304,6 +319,8 @@ impl App {
             quick: String::new(),
             finishing: HashSet::new(),
             show_completed: false,
+            carried: None,
+            aimed: false,
             dialog: None,
             closing: false,
             day_time: String::new(),
@@ -383,7 +400,16 @@ impl App {
             fx: &self.fx,
             direction: self.direction,
             editable: self.editable(),
+            carried: self.carried_event(),
+            aimed: self.aimed,
         }
+    }
+
+    /// The event that the dragged to-do would become.
+    fn carried_event(&self) -> Option<Event> {
+        let task = self.data.task(self.carried.as_ref()?)?;
+        let calendar = self.data.default_calendar()?;
+        Some(plan(task, &calendar.id, self.now))
     }
 
     /// Works out the events on the screen.
@@ -393,10 +419,10 @@ impl App {
         if let Some(moving) = &self.moving
             && moving.occurrence.is_none()
         {
-            events
-                .iter_mut()
-                .filter(|event| event.id == moving.id)
-                .for_each(|event| *event = moving.clone());
+            match events.iter_mut().find(|event| event.id == moving.id) {
+                Some(event) => *event = moving.clone(),
+                None => events.push(moving.clone()),
+            }
         }
         self.shown = events_between(
             &events,
@@ -529,6 +555,7 @@ impl App {
                     look: self.prefs.look,
                     view: self.prefs.view,
                     less_motion: self.prefs.less_motion,
+                    calendar_only: self.prefs.calendar_only,
                     language: self.prefs.language.clone(),
                     server: self.prefs.server.clone(),
                     ..Prefs::default()
@@ -732,6 +759,24 @@ impl App {
                 }
             }
 
+            Message::ToggleBeside => {
+                self.prefs.calendar_only = !self.prefs.calendar_only;
+                self.prefs.save();
+                let open = if self.prefs.calendar_only { 0.0 } else { 1.0 };
+                self.fx.ease(Key::Fold("beside"), open, 0.3);
+            }
+            Message::Beside(list) => {
+                if list != self.list {
+                    self.list = list;
+                    self.fx.enter_list();
+                }
+            }
+            Message::Carry(task) => {
+                self.carried = task.filter(|_| self.editable());
+                self.aimed = false;
+            }
+            Message::Aim(over) => self.aimed = over && self.carried.is_some(),
+
             Message::Dialog(change) => {
                 if let Some(dialog) = &mut self.dialog {
                     dialog.change(change, &mut self.fx);
@@ -808,6 +853,7 @@ impl App {
         self.closing = false;
         self.notice = None;
         self.quick.clear();
+        self.carried = None;
         self.list = List::default();
         self.page = Page::Calendar;
         self.fx.ease(Key::PageMarker, 0.0, 0.0);
@@ -1006,6 +1052,7 @@ impl App {
             return Task::none();
         }
         self.page = page;
+        self.carried = None;
         let place = match page {
             Page::Calendar => 0.0,
             Page::Tasks => 1.0,
@@ -1053,6 +1100,7 @@ impl App {
         use keyboard::key::Named::{ArrowLeft, ArrowRight, Escape};
         let on_calendar = self.page == Page::Calendar && self.dialog.is_none();
         match key.as_ref() {
+            keyboard::Key::Named(Escape) if self.carried.is_some() => self.carried = None,
             keyboard::Key::Named(Escape) if self.dialog.is_some() => self.close_dialog(),
             keyboard::Key::Named(ArrowLeft) if on_calendar => return self.react(Message::Step(-1)),
             keyboard::Key::Named(ArrowRight) if on_calendar => return self.react(Message::Step(1)),
@@ -1110,6 +1158,23 @@ impl App {
                     all_day,
                 )));
                 return operation::focus(dialogs::FIRST_ID);
+            }
+            Touch::Plan { start, all_day } => {
+                let Some(mut event) = self.carried_event().filter(|_| self.editable()) else {
+                    return Task::none();
+                };
+                self.carried = None;
+                event.end = if all_day {
+                    end_of_day(day_of(start))
+                } else {
+                    start + (event.end - event.start)
+                };
+                (event.start, event.all_day) = (start, all_day);
+                let changes = vec![create_planned(&event)];
+                self.moving = Some(event);
+                self.arrange();
+                return self
+                    .save(move |account| async move { account.change_events(changes).await });
             }
             Touch::Move { index, start, end } => {
                 let Some(shown) = self.shown.get(index).cloned() else {

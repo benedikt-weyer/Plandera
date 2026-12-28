@@ -30,6 +30,8 @@ pub struct Prefs {
     pub look: Look,
     pub view: View,
     pub less_motion: bool,
+    /// Without the to-dos beside the calendar.
+    pub calendar_only: bool,
     pub language: Option<String>,
     pub server: Option<Server>,
     pub email: String,

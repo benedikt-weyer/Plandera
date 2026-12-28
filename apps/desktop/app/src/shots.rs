@@ -2,8 +2,11 @@
 //! `PLANDERA_SHOTS` names a folder (`ICED_TEST_BACKEND=tiny-skia` needs no graphics card).
 
 use chrono::{NaiveDate, TimeDelta};
-use iced::{Size, keyboard};
-use iced_test::Simulator;
+use iced::{Point, Size, keyboard, mouse};
+use iced_test::{
+    Simulator,
+    runtime::{UserInterface, user_interface::Cache},
+};
 use plandera_core::{
     api::{Row, Table},
     crypto::SealedRecord,
@@ -461,6 +464,226 @@ fn the_pages_work_and_look_right() {
     shot(&app, "sign-in", SIZE);
 }
 
+/// A mouse in a window that stays open, unlike [`ui`], so that a drag can go on.
+struct Hand {
+    cache: Cache,
+    renderer: iced::Renderer,
+    at: Point,
+    size: Size,
+}
+
+impl Hand {
+    fn new(size: Size) -> Self {
+        use iced_test::{core::renderer::Headless, futures::futures::executor::block_on};
+        let backend = std::env::var("ICED_TEST_BACKEND").ok();
+        let renderer =
+            <iced::Renderer as Headless>::new(theme::FONT, 16.0.into(), backend.as_deref());
+        Self {
+            cache: Cache::default(),
+            renderer: block_on(renderer).unwrap(),
+            at: Point::ORIGIN,
+            size,
+        }
+    }
+
+    /// Gives the window one thing that the mouse did; the app hears of what it means.
+    fn does(&mut self, app: &mut App, event: mouse::Event) {
+        let mut messages = Vec::new();
+        let mut window = UserInterface::build(
+            app.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let _ = window.update(
+            &[iced::Event::Mouse(event)],
+            mouse::Cursor::Available(self.at),
+            &mut self.renderer,
+            &mut iced_test::core::clipboard::Null,
+            &mut messages,
+        );
+        self.cache = window.into_cache();
+        for message in messages {
+            let _ = app.update(message);
+        }
+    }
+
+    fn goes(&mut self, app: &mut App, to: Point) {
+        // On the way there are many small steps
+        let from = self.at;
+        for step in 1..=20 {
+            self.at = from + (to - from) * (step as f32 / 20.0);
+            let position = self.at;
+            self.does(app, mouse::Event::CursorMoved { position });
+        }
+    }
+
+    fn presses(&mut self, app: &mut App) {
+        self.does(app, mouse::Event::ButtonPressed(mouse::Button::Left));
+    }
+
+    fn lets_go(&mut self, app: &mut App) {
+        self.does(app, mouse::Event::ButtonReleased(mouse::Button::Left));
+    }
+
+    fn shot(&mut self, app: &App, name: &str) {
+        use iced_test::core::renderer::{Headless, Style};
+        let Ok(folder) = std::env::var("PLANDERA_SHOTS") else {
+            return;
+        };
+        let mut window = UserInterface::build(
+            app.view(),
+            self.size,
+            std::mem::take(&mut self.cache),
+            &mut self.renderer,
+        );
+        let cursor = mouse::Cursor::Available(self.at);
+        let now = iced::window::Event::RedrawRequested(std::time::Instant::now());
+        let _ = window.update(
+            &[iced::Event::Window(now)],
+            cursor,
+            &mut self.renderer,
+            &mut iced_test::core::clipboard::Null,
+            &mut Vec::new(),
+        );
+        let c = app.colors();
+        let style = Style { text_color: c.ink };
+        window.draw(&mut self.renderer, &app.theme(), &style, cursor);
+        self.cache = window.into_cache();
+        let size = Size::new(self.size.width as u32, self.size.height as u32);
+        let pixels = self.renderer.screenshot(size, 1.0, c.page);
+        std::fs::write(
+            format!("{folder}/{name}-{}x{}.rgba", size.width, size.height),
+            pixels,
+        )
+        .unwrap();
+    }
+}
+
+/// The middle of the to-do or text with this name.
+fn place(app: &App, size: Size, text: &str) -> Point {
+    ui(app, size).find(text).unwrap().bounds().center()
+}
+
+#[test]
+fn a_to_do_is_dragged_into_the_calendar() {
+    let mut app = app();
+    settle(&mut app);
+    let planned = |app: &App| -> Vec<(String, Time, Time, bool)> {
+        app.shown
+            .iter()
+            .filter(|event| event.id == "planned")
+            .map(|event| (event.title.clone(), event.start, event.end, event.all_day))
+            .collect()
+    };
+    let offer = "Angebot für den neuen Kunden fertig schreiben".to_owned();
+    // Under the names of the days, before anything was scrolled, the hours begin at midnight
+    let tuesday = place(&app, SIZE, "Woche").x;
+    let mut hand = Hand::new(SIZE);
+
+    // A press that does not move opens it
+    let on_offer = place(&app, SIZE, &offer);
+    hand.goes(&mut app, on_offer);
+    hand.presses(&mut app);
+    hand.lets_go(&mut app);
+    assert!(app.dialog.is_some() && app.carried.is_none());
+    let _ = app.update(Message::CloseDialog);
+    settle(&mut app);
+
+    // Its name follows the pointer until the hours show where it would land
+    hand.presses(&mut app);
+    hand.goes(&mut app, on_offer + iced::Vector::new(60.0, 260.0));
+    assert!(app.carried.as_deref() == Some("1") && !app.aimed);
+    hand.shot(&app, "drag-name");
+    hand.goes(&mut app, Point::new(tuesday, 500.0));
+    assert!(app.aimed);
+    hand.shot(&app, "drag-hours");
+    hand.lets_go(&mut app);
+    assert!(app.carried.is_none() && app.dialog.is_none());
+    let (title, start, end, all_day) = planned(&app).pop().expect("there before it is saved");
+    assert_eq!(
+        (title, end - start, all_day),
+        (offer.clone(), TimeDelta::minutes(90), false)
+    );
+    assert_eq!(start.timestamp() % (15 * 60), 0);
+    app.advance(0.05);
+    hand.shot(&app, "drag-done");
+
+    // The wheel still turns the hours while something is carried
+    let _ = app.update(Message::Saved(Ok(Vec::new())));
+    hand.goes(&mut app, on_offer);
+    hand.presses(&mut app);
+    hand.goes(&mut app, Point::new(tuesday, 500.0));
+    let delta = mouse::ScrollDelta::Pixels {
+        x: 0.0,
+        y: -3.0 * crate::grid::HOUR,
+    };
+    hand.does(&mut app, mouse::Event::WheelScrolled { delta });
+    hand.lets_go(&mut app);
+    assert_eq!(planned(&app)[0].1 - start, TimeDelta::hours(3));
+
+    // The row above the hours takes it for the whole day
+    let _ = app.update(Message::Saved(Ok(Vec::new())));
+    hand.goes(&mut app, on_offer);
+    hand.presses(&mut app);
+    hand.goes(&mut app, Point::new(tuesday, 135.0));
+    hand.shot(&app, "drag-day");
+    hand.lets_go(&mut app);
+    assert!(planned(&app)[0].3);
+
+    // Let go anywhere else, or after escape, nothing happens
+    let _ = app.update(Message::Saved(Ok(Vec::new())));
+    let _ = app.update(Message::Go(app.date + TimeDelta::days(7)));
+    settle(&mut app);
+    assert!(planned(&app).is_empty());
+    hand.goes(&mut app, on_offer);
+    hand.presses(&mut app);
+    hand.goes(&mut app, Point::new(100.0, 700.0));
+    assert!(app.carried.is_some());
+    hand.lets_go(&mut app);
+    assert!(app.carried.is_none() && planned(&app).is_empty() && app.dialog.is_none());
+
+    // A day of the month: in the morning
+    click(&mut app, "Monat");
+    hand.goes(&mut app, on_offer);
+    hand.presses(&mut app);
+    hand.goes(&mut app, Point::new(tuesday, 500.0));
+    hand.shot(&app, "drag-month");
+    hand.lets_go(&mut app);
+    let time = plandera_core::recurrence::to_local(planned(&app)[0].1).time();
+    assert_eq!(time.to_string(), "09:00:00");
+
+    // A narrow window has the to-dos in the side bar, and they can be dragged from there too
+    let _ = app.update(Message::Saved(Ok(Vec::new())));
+    click(&mut app, "Woche");
+    let small = Size::new(860.0, 560.0);
+    let mut hand = Hand::new(small);
+    let on_offer = place(&app, small, &offer);
+    hand.goes(&mut app, on_offer);
+    hand.presses(&mut app);
+    hand.goes(&mut app, Point::new(600.0, 400.0));
+    hand.shot(&app, "drag-narrow");
+    hand.lets_go(&mut app);
+    assert_eq!(planned(&app)[0].0, offer);
+
+    // Without them, the calendar has the whole width again
+    let _ = app.update(Message::ToggleBeside);
+    app.advance(0.05);
+    app.advance(0.05);
+    shot(&app, "beside-closing", SIZE);
+    settle(&mut app);
+    assert!(ui(&app, SIZE).find("Einkaufen").is_err());
+    shot(&app, "week-alone", Size::new(1360.0, 860.0));
+    let _ = app.update(Message::ToggleBeside);
+    settle(&mut app);
+    shot(&app, "week-wide", Size::new(1920.0, 1080.0));
+
+    // Nobody without a subscription can plan
+    app.access = plandera_core::api::Access::ReadOnly;
+    let _ = app.update(Message::Carry(Some("1".into())));
+    assert!(app.carried.is_none());
+}
+
 /// Gives the app a message and does what it asks for, until nothing is left to do.
 async fn run(app: &mut App, message: Message) {
     use iced_test::{
@@ -587,6 +810,33 @@ async fn everything_arrives_at_the_server() {
     run(&mut app, Message::SubmitDialog).await;
     run(&mut app, Message::ToggleDone(task.id.clone())).await;
 
+    // Dragged into the calendar, it is an event that knows its to-do
+    let planned = at("2027-02-22T10:15:00");
+    run(&mut app, Message::Go(day_of(planned))).await;
+    run(&mut app, Message::Carry(Some(task.id.clone()))).await;
+    run(
+        &mut app,
+        Message::Touch(Touch::Plan {
+            start: planned,
+            all_day: false,
+        }),
+    )
+    .await;
+    let of_task = |app: &App| -> Vec<(String, Time, Time)> {
+        app.data
+            .events
+            .iter()
+            .filter(|event| event.task_id.as_ref() == Some(&task.id))
+            .map(|event| (event.title.clone(), event.start, event.end))
+            .collect()
+    };
+    let expected = [(tidy.clone(), planned, planned + TimeDelta::minutes(90))];
+    assert_eq!(of_task(&app), expected);
+    assert!(
+        app.shown.iter().filter(|event| event.title == tidy).count() == 1,
+        "the saved one took the place of the one shown before"
+    );
+
     // A weekly event; one date of it moves, the later ones end
     app.now = chrono::Utc::now();
     let start = at("2027-03-01T10:00:00");
@@ -638,6 +888,7 @@ async fn everything_arrives_at_the_server() {
 
     // Another computer sees the same
     let mut other = signed_in(&password).await;
+    assert_eq!(of_task(&other), expected);
     let task = other.data.task(&task.id).unwrap().clone();
     assert!(task.completed && task.due.is_none() && (task.impact, task.urgency) == (7, 3));
     assert!(!other.data.settings.reminders.tasks);
@@ -669,6 +920,7 @@ async fn everything_arrives_at_the_server() {
     run(&mut other, Message::EditTask(task.id.clone())).await;
     run(&mut other, Message::DeleteInDialog).await;
     run(&mut other, Message::SubmitDialog).await;
+    assert!(of_task(&other).is_empty(), "goes with its to-do");
     for id in other
         .data
         .events

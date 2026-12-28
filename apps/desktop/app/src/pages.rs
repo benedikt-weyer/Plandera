@@ -6,8 +6,10 @@ use chrono::{Datelike, NaiveDate};
 use iced::{
     Alignment, Color, Length, Padding, Theme,
     widget::{
-        Column, button, canvas, column, container, mouse_area, opaque, row, space, stack, text,
-        tooltip,
+        Column, button, canvas, column, container, mouse_area, opaque, pick_list, responsive, row,
+        scrollable,
+        scrollable::{Direction, Scrollbar},
+        space, stack, text, tooltip,
     },
 };
 use iced_fonts::lucide;
@@ -19,6 +21,7 @@ use plandera_core::{
 
 use crate::{
     app::{App, HOURS_ID, Message, Page, QUICK_ID, Screen, Setting, SignInChange, Web},
+    carry::Carry,
     dialogs::{self, day_name, due_name, duration_text, reminder_choices},
     fx::Key,
     grid::{HOUR, Header, Hours, Month},
@@ -35,6 +38,10 @@ pub const EMAIL_ID: &str = "email";
 pub const PASSWORD_ID: &str = "password";
 const SIDE: f32 = 264.0;
 const ROW: f32 = 34.0;
+/// The to-dos beside the calendar.
+const BESIDE: f32 = 304.0;
+/// Windows narrower than this have the to-dos in the side bar instead.
+const WIDE: f32 = 1040.0;
 
 pub fn view(app: &App) -> Part<'_> {
     let c = app.colors();
@@ -168,18 +175,20 @@ fn sign_in(app: &App, c: Colors) -> Part<'_> {
 }
 
 fn main(app: &App, c: Colors) -> Part<'_> {
-    let page = match app.page {
-        Page::Calendar => calendar(app, c),
-        Page::Tasks => tasks(app, c),
-        Page::Settings => settings(app, c),
-    };
-    let mut content = column![].width(Length::Fill);
-    if !app.editable() {
-        content = content.push(strip(t::read_only(), c));
-    } else if app.no_keychain {
-        content = content.push(strip(t::no_keychain(), c));
-    }
-    let base = row![side_bar(app, c), content.push(page)];
+    let base = responsive(move |size| {
+        let page = match app.page {
+            Page::Calendar => calendar(app, c, size.width),
+            Page::Tasks => tasks(app, c),
+            Page::Settings => settings(app, c),
+        };
+        let mut content = column![].width(Length::Fill);
+        if !app.editable() {
+            content = content.push(strip(t::read_only(), c));
+        } else if app.no_keychain {
+            content = content.push(strip(t::no_keychain(), c));
+        }
+        row![side_bar(app, c, size.width < WIDE), content.push(page)].into()
+    });
 
     // Always three layers, so that opening a dialog changes nothing below it
     let dialog: Part = match &app.dialog {
@@ -255,7 +264,7 @@ fn on_side(c: Colors) -> Colors {
     }
 }
 
-fn side_bar(app: &App, c: Colors) -> Part<'_> {
+fn side_bar(app: &App, c: Colors, narrow: bool) -> Part<'_> {
     let brand = row![parts::logo(30.0), text("Plandera").size(18).font(BOLD)]
         .spacing(10)
         .align_y(Alignment::Center);
@@ -276,6 +285,8 @@ fn side_bar(app: &App, c: Colors) -> Part<'_> {
         || (app.page == Page::Settings && app.fx.get(&Key::PageMarker) > 0.5);
     let middle = if shows_tasks {
         lists(app, c)
+    } else if narrow && app.page == Page::Calendar && !app.prefs.calendar_only {
+        beside(app, on_side(c))
     } else {
         calendars(app, c)
     };
@@ -723,7 +734,7 @@ fn project_entry<'a>(
 
 // --- the calendar ------------------------------------------------------------
 
-fn calendar(app: &App, c: Colors) -> Part<'_> {
+fn calendar(app: &App, c: Colors, window: f32) -> Part<'_> {
     let (first, _) = app.range();
     let name = match app.prefs.view {
         View::Day => t::long_date(app.date),
@@ -755,17 +766,55 @@ fn calendar(app: &App, c: Colors) -> Part<'_> {
         c,
         |index| Message::View([View::Day, View::Week, View::Month][index]),
     );
-    let bar = row![heading(name),]
-        .push(week)
-        .push(space::horizontal())
-        .push(outlined(t::today(), c, Message::Go(day_of(app.now))))
-        .push(row![
-            icon_button(lucide::chevron_left(), c, Message::Step(-1)),
-            icon_button(lucide::chevron_right(), c, Message::Step(1))
-        ])
-        .push(views)
-        .spacing(12)
-        .align_y(Alignment::Center);
+    let open = if window < WIDE {
+        0.0
+    } else {
+        app.fx.get(&Key::Fold("beside"))
+    };
+    let switch = tooltip(
+        button(
+            lucide::list_todo()
+                .size(17)
+                .color(if app.prefs.calendar_only {
+                    c.soft
+                } else {
+                    c.ink
+                }),
+        )
+        .padding(7)
+        .style(c.entry(!app.prefs.calendar_only))
+        .on_press(Message::ToggleBeside),
+        container(text(t::tasks_beside()).size(13))
+            .padding([6, 10])
+            .style(c.dialog()),
+        tooltip::Position::Bottom,
+    );
+    let line =
+        |parts: iced::widget::Row<'static, Message>| parts.spacing(12).align_y(Alignment::Center);
+    let steps = row![
+        icon_button(lucide::chevron_left(), c, Message::Step(-1)),
+        icon_button(lucide::chevron_right(), c, Message::Step(1))
+    ];
+    let today = outlined(t::today(), c, Message::Go(day_of(app.now)));
+    let title = row![switch, heading(name)].push(week);
+    // Beside the to-dos there is not enough room for everything in one line
+    let bar: Part = if window - SIDE - BESIDE * open < 860.0 {
+        column![
+            line(title),
+            line(row![today, steps, space::horizontal(), views])
+        ]
+        .spacing(8)
+        .into()
+    } else {
+        line(
+            title
+                .push(space::horizontal())
+                .push(today)
+                .push(steps)
+                .push(views),
+        )
+        .into()
+    };
 
     let grid: Part = if app.prefs.view == View::Month {
         canvas(Month(app.grid()))
@@ -791,14 +840,104 @@ fn calendar(app: &App, c: Colors) -> Part<'_> {
         .height(Length::Fill)
         .style(c.card(0.0));
     let content = column![reveal(&app.fx, c, 0, bar), reveal(&app.fx, c, 1, card)];
-    container(content)
-        .padding(Padding {
+    let content = container(content).width(Length::Fill).padding(Padding {
+        top: 16.0,
+        right: 20.0,
+        bottom: 6.0,
+        left: 20.0,
+    });
+    let tasks: Part = if open > 0.0 {
+        let tasks = container(beside(app, c)).width(BESIDE).padding(Padding {
             top: 16.0,
-            right: 20.0,
-            bottom: 6.0,
             left: 20.0,
-        })
-        .into()
+            ..Padding::ZERO
+        });
+        // Scrolls nowhere, but keeps its full width while it is folded away
+        let hidden = Direction::Horizontal(Scrollbar::hidden());
+        scrollable(tasks)
+            .direction(hidden)
+            .width(BESIDE * open)
+            .height(Length::Fill)
+            .into()
+    } else {
+        space().into()
+    };
+    row![tasks, content].into()
+}
+
+/// The to-dos next to the calendar, to be dragged into it.
+fn beside(app: &App, c: Colors) -> Part<'_> {
+    let mut choices: Vec<Choice<List>> = [
+        (List::MyDay, t::my_day()),
+        (List::Recommended, t::recommended()),
+        (List::All, t::all_tasks()),
+        (List::Inbox, t::inbox()),
+    ]
+    .map(|(value, name)| Choice {
+        value,
+        name: name.to_owned(),
+    })
+    .into();
+    let tree = project_tree(&app.data.projects);
+    choices.extend(tree.iter().map(|row| {
+        let indent = row.depth.min(5);
+        let room = 200.0 - 12.0 * indent as f32;
+        let name = parts::shorten(&row.project.name, 15.0, FONT, room);
+        Choice {
+            value: List::Project(row.project.id.clone()),
+            name: "\u{2003}".repeat(indent) + &name,
+        }
+    }));
+    let current = choices
+        .iter()
+        .find(|choice| choice.value == app.list)
+        .map(|choice| Choice {
+            value: choice.value.clone(),
+            name: choice.name.trim_start().to_owned(),
+        });
+    let list = pick_list(choices, current, |choice| Message::Beside(choice.value))
+        .padding([9, 12])
+        .text_size(15)
+        .font(MEDIUM)
+        .width(Length::Fill)
+        .style(c.select())
+        .menu_style(c.menu());
+    // The arrow would be drawn over the calendar while this folds away
+    let list = if app.fx.settled(&Key::Fold("beside")) {
+        list
+    } else {
+        list.handle(pick_list::Handle::None)
+    };
+    let mut head = column![list].spacing(10);
+    if app.editable() && app.list != List::Recommended {
+        head = head.push(quick_entry(app, c, day_of(app.now), t::drag_hint()));
+    }
+    let rows = parts::unveil(
+        app.fx.get(&Key::List),
+        c.page,
+        0.0,
+        open_tasks(app, c, true).0,
+    );
+    column![
+        container(reveal(&app.fx, c, 0, head)).padding(Padding {
+            right: 12.0,
+            ..Padding::ZERO
+        }),
+        reveal(
+            &app.fx,
+            c,
+            1,
+            parts::scroll(
+                container(rows).padding(Padding {
+                    right: 12.0,
+                    ..Padding::ZERO
+                }),
+                c
+            )
+            .height(Length::Fill)
+        )
+    ]
+    .into()
 }
 
 // --- to-dos ------------------------------------------------------------------
@@ -831,37 +970,15 @@ fn tasks(app: &App, c: Colors) -> Part<'_> {
 
     let mut sections = column![reveal(&app.fx, c, 0, head)].spacing(4);
     if app.editable() && app.list != List::Recommended {
-        sections = sections.push(reveal(&app.fx, c, 1, quick_entry(app, c, today)));
+        sections = sections.push(reveal(
+            &app.fx,
+            c,
+            1,
+            quick_entry(app, c, today, t::add_task_hint()),
+        ));
     }
 
-    // What was just checked off stays in its place until its animation is over
-    let mut all = app.data.tasks.clone();
-    all.iter_mut()
-        .filter(|task| app.finishing.contains(&task.id))
-        .for_each(|task| task.completed = false);
-    let (open, completed) = rows(&all, &app.list, to_local(app.now));
-    let list: Part = if open.is_empty() {
-        let hint = if app.list == List::Recommended {
-            t::nothing_recommended()
-        } else {
-            t::nothing_to_do()
-        };
-        container(
-            column![
-                lucide::circle_check().size(30).color(alpha(c.done, 0.7)),
-                text(hint).size(15).color(c.soft)
-            ]
-            .spacing(12)
-            .align_x(Alignment::Center),
-        )
-        .padding([46, 0])
-        .center_x(Length::Fill)
-        .into()
-    } else {
-        Column::with_children(open.iter().map(|row| task_row(app, c, row, today)))
-            .spacing(6)
-            .into()
-    };
+    let (list, completed) = open_tasks(app, c, false);
     sections = sections.push(reveal(&app.fx, c, 2, list));
 
     if !completed.is_empty() {
@@ -909,7 +1026,41 @@ fn tasks(app: &App, c: Colors) -> Part<'_> {
         .into()
 }
 
-fn quick_entry<'a>(app: &'a App, c: Colors, today: NaiveDate) -> Part<'a> {
+/// The open to-dos of the chosen list, and the completed ones.
+fn open_tasks(app: &App, c: Colors, beside: bool) -> (Part<'_>, Vec<Task>) {
+    let today = day_of(app.now);
+    // What was just checked off stays in its place until its animation is over
+    let mut all = app.data.tasks.clone();
+    all.iter_mut()
+        .filter(|task| app.finishing.contains(&task.id))
+        .for_each(|task| task.completed = false);
+    let (open, completed) = rows(&all, &app.list, to_local(app.now));
+    let list: Part = if open.is_empty() {
+        let hint = if app.list == List::Recommended {
+            t::nothing_recommended()
+        } else {
+            t::nothing_to_do()
+        };
+        container(
+            column![
+                lucide::circle_check().size(30).color(alpha(c.done, 0.7)),
+                text(hint).size(15).color(c.soft)
+            ]
+            .spacing(12)
+            .align_x(Alignment::Center),
+        )
+        .padding([46, 0])
+        .center_x(Length::Fill)
+        .into()
+    } else {
+        Column::with_children(open.iter().map(|row| task_row(app, c, row, today, beside)))
+            .spacing(6)
+            .into()
+    };
+    (list, completed.into_iter().cloned().collect())
+}
+
+fn quick_entry<'a>(app: &'a App, c: Colors, today: NaiveDate, hint: &'a str) -> Part<'a> {
     let field = input(t::add_task(), &app.quick, c, Message::Quick)
         .id(QUICK_ID)
         .padding([12, 14])
@@ -928,10 +1079,7 @@ fn quick_entry<'a>(app: &'a App, c: Colors, today: NaiveDate) -> Part<'a> {
     understood.extend(entry.duration_minutes.map(duration_text));
     understood.extend(entry.my_day.then(|| t::my_day().to_owned()));
     let below: Part = if understood.is_empty() {
-        text(t::add_task_hint())
-            .size(12.5)
-            .color(alpha(c.soft, 0.9))
-            .into()
+        text(hint).size(12.5).color(alpha(c.soft, 0.9)).into()
     } else {
         row(understood.into_iter().map(|name| {
             container(text(name).size(12.5).font(MEDIUM))
@@ -947,7 +1095,13 @@ fn quick_entry<'a>(app: &'a App, c: Colors, today: NaiveDate) -> Part<'a> {
         .into()
 }
 
-fn task_row<'a>(app: &'a App, c: Colors, entry: &TaskRow<'_>, today: NaiveDate) -> Part<'a> {
+fn task_row<'a>(
+    app: &'a App,
+    c: Colors,
+    entry: &TaskRow<'_>,
+    today: NaiveDate,
+    beside: bool,
+) -> Part<'a> {
     let task = entry.task;
     let key = format!("task {}", task.id);
     let glow = app.fx.get(&Key::Hover(key.clone()));
@@ -969,6 +1123,14 @@ fn task_row<'a>(app: &'a App, c: Colors, entry: &TaskRow<'_>, today: NaiveDate) 
     .padding(4)
     .style(c.bare())
     .on_press_maybe(app.editable().then(|| Message::ToggleDone(task.id.clone())));
+    // Beside the calendar, long names must not push everything else away
+    let short = |name: &str, size, lines: f32| {
+        if beside {
+            parts::shorten(name, size, FONT, 165.0 * lines)
+        } else {
+            name.to_owned()
+        }
+    };
     let mut details: Vec<Part> = Vec::new();
     let mut add = |part: Part<'a>| details.push(part);
     if app.list.shows_projects()
@@ -976,7 +1138,7 @@ fn task_row<'a>(app: &'a App, c: Colors, entry: &TaskRow<'_>, today: NaiveDate) 
     {
         add(row![
             dot(alpha(chosen(&project.color, c.strong), seen), 8.0),
-            text(project.name.clone()).size(13).color(soft)
+            text(short(&project.name, 13.0, 1.0)).size(13).color(soft)
         ]
         .spacing(6)
         .align_y(Alignment::Center)
@@ -1016,8 +1178,14 @@ fn task_row<'a>(app: &'a App, c: Colors, entry: &TaskRow<'_>, today: NaiveDate) 
     if !task.description.is_empty() {
         add(lucide::text().size(13).color(soft).into());
     }
-    let names = column![text(task.content.clone()).size(15).color(ink)]
-        .push((!details.is_empty()).then(|| row(details).spacing(12).align_y(Alignment::Center)))
+    let names = column![text(short(&task.content, 15.0, 2.7)).size(15).color(ink)]
+        .push((!details.is_empty()).then(|| {
+            row(details)
+                .spacing(12)
+                .align_y(Alignment::Center)
+                .wrap()
+                .vertical_spacing(3)
+        }))
         .spacing(4)
         .width(Length::Fill);
     let sun = if task.my_day {
@@ -1039,12 +1207,12 @@ fn task_row<'a>(app: &'a App, c: Colors, entry: &TaskRow<'_>, today: NaiveDate) 
     let content = row![check, names, my_day]
         .spacing(8)
         .align_y(Alignment::Center);
-    let row = button(content)
+    let row = container(content)
         .padding([9, 10])
         .width(Length::Fill)
-        .style(move |theme, _| {
+        .style(move |theme| {
             let style = card(theme);
-            button::Style {
+            container::Style {
                 background: Some(surface.into()),
                 border: if seen < 1.0 {
                     iced::Border {
@@ -1054,15 +1222,22 @@ fn task_row<'a>(app: &'a App, c: Colors, entry: &TaskRow<'_>, today: NaiveDate) 
                 } else {
                     style.border
                 },
-                shadow: style.shadow,
-                text_color: c.ink,
-                ..Default::default()
+                text_color: Some(c.ink),
+                ..style
             }
         });
-    let row = hoverable(&key, row.on_press(Message::EditTask(task.id.clone())));
-    container(row)
+    let row = Carry {
+        content: row.into(),
+        name: task.content.clone(),
+        colors: c,
+        shown: app.carried.is_some() && !app.aimed,
+        carry: (beside && app.editable()).then(|| Message::Carry(Some(task.id.clone()))),
+        click: Message::EditTask(task.id.clone()),
+    };
+    let indent = if beside { 14.0 } else { 30.0 };
+    container(hoverable(&key, row))
         .padding(Padding {
-            left: 30.0 * entry.depth.min(6) as f32,
+            left: indent * entry.depth.min(6) as f32,
             ..Padding::ZERO
         })
         .into()
