@@ -450,3 +450,8 @@ calendarImport:
     other:
       name: "Other apps"
       steps: "Export your calendar as an .ics file, or your to-dos as a .csv file. For a .csv file, Plandera asks which column holds what. A table from Excel or Google Sheets works too if you save it as CSV."
+
+legal:
+  links: Legal pages
+  notice: Legal Notice
+  privacy: Privacy Policy

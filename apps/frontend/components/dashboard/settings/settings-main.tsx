@@ -12,6 +12,7 @@ import { FixSection } from './fix-section';
 import { PreferencesSection } from './preferences-section';
 import { ApiUsersSection } from './api-users-section';
 import { StatusSection } from './status-section';
+import { LegalLinks } from '@/components/legal-links';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export function SettingsMain() {
@@ -70,6 +71,7 @@ export function SettingsMain() {
           <StatusSection />
         </TabsContent>
       </Tabs>
+      <LegalLinks />
     </div>
   );
 } 

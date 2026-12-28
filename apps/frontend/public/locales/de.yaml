@@ -450,3 +450,8 @@ calendarImport:
     other:
       name: "Andere Apps"
       steps: "Exportiere deinen Kalender als .ics-Datei oder deine Aufgaben als .csv-Datei. Bei einer .csv-Datei fragt Plandera, was in welcher Spalte steht. Auch eine Tabelle aus Excel oder Google Sheets geht, wenn du sie als CSV speicherst."
+
+legal:
+  links: Rechtliche Seiten
+  notice: Impressum
+  privacy: Datenschutzerklärung
