@@ -607,7 +607,9 @@ impl Account {
             ApiError::Offline
         };
         // No limit on the whole call: the connection is meant to stay
+        // Web sockets start as HTTP/1.1; most servers would offer HTTP/2 instead
         let client = reqwest::Client::builder()
+            .http1_only()
             .connect_timeout(Duration::from_secs(10))
             .build()
             .map_err(|_| ApiError::Offline)?;

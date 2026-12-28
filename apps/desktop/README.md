@@ -55,4 +55,7 @@ PLANDERA_TEST_SERVER=http://localhost:3001 PLANDERA_TEST_APP=http://localhost:30
 PLANDERA_TEST_EMAIL=… PLANDERA_TEST_PASSWORD=… cargo test --workspace
 ```
 
+Test against a server behind HTTPS too, since that brings HTTP/2 (`SSL_CERT_FILE` names the certificate of a
+local one). Self-hosted servers may be older than the app: whatever was added after 3.14 has to be optional.
+
 For tests, `PLANDERA_DATA_DIR` moves the folder and `PLANDERA_KEYCHAIN=none` leaves the keychain alone.

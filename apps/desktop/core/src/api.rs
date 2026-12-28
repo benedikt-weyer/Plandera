@@ -325,9 +325,14 @@ impl Api {
         struct Entitlement {
             access: Access,
         }
-        let answer: Value = self
+        let answer: Value = match self
             .call(Method::GET, "/api/account/entitlement", None)
-            .await?;
+            .await
+        {
+            // Servers from before there were plans
+            Err(ApiError::Server { status: 404, .. }) => return Ok(Access::Full),
+            answer => answer?,
+        };
         let entitlement = answer.get("data").cloned().unwrap_or(answer);
         Ok(serde_json::from_value::<Entitlement>(entitlement)
             .map_or(Access::Full, |entitlement| entitlement.access))

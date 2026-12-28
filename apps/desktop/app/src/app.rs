@@ -554,6 +554,10 @@ impl App {
                     ApiError::Offline => self.online = false,
                     error => {
                         tracing::warn!(%error, "could not refresh");
+                        // Not a missing connection; said once, since it is tried again and again
+                        if self.online {
+                            self.tell(t::server_trouble());
+                        }
                         self.online = false;
                     }
                 }

@@ -125,6 +125,7 @@ texts! {
     server_not_found: "No Plandera server answers at this address.", "Unter dieser Adresse antwortet kein Plandera-Server.", "Ningún servidor de Plandera responde en esta dirección.";
     enter_both: "Enter your email address and your password.", "Geben Sie Ihre E-Mail-Adresse und Ihr Passwort ein.", "Escriba su correo electrónico y su contraseña.";
     wrong_login: "The email address or the password is wrong.", "Die E-Mail-Adresse oder das Passwort ist falsch.", "El correo electrónico o la contraseña no son correctos.";
+    server_trouble: "The server answered with an error. Your entries may be out of date.", "Der Server hat mit einem Fehler geantwortet. Ihre Einträge sind vielleicht nicht aktuell.", "El servidor respondió con un error. Es posible que sus datos no estén actualizados.";
     already_open: "Plandera is already open.", "Plandera ist schon geöffnet.", "Plandera ya está abierta.";
     opening: "Opening your entries", "Ihre Einträge werden geöffnet", "Abriendo sus entradas";
     session_over: "You were signed out. Sign in again to go on; nothing was lost.", "Sie wurden abgemeldet. Melden Sie sich wieder an, um weiterzumachen; es ist nichts verloren gegangen.", "Se ha cerrado la sesión. Vuelva a entrar para continuar; no se ha perdido nada.";
