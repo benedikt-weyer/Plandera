@@ -1,6 +1,8 @@
 # Every push to main: release tag -> backend and frontend images in Nexus ->
 # deploy to staging. Production deploys the same images, started by hand
-# (deploy_production). See docs in apps/docs/deployment/GITLAB-CI.md.
+# (deploy_production). A new version in apps/mobile/app.json also builds the
+# Android app and uploads it to the Open App Store. See docs in
+# apps/docs/deployment/GITLAB-CI.md.
 stages:
   - release
   - publish
@@ -21,6 +23,9 @@ variables:
   DEBIAN_MIRROR: https://nexus.benedikt-home.net/repository/apt-debian
   DEBIAN_SECURITY_MIRROR: https://nexus.benedikt-home.net/repository/apt-debian-security
   ALPINE_MIRROR: https://nexus.benedikt-home.net/repository/raw-alpine
+  # JDK 17, Android SDK 36, NDK and CMake; built by the fitness-coach repo and
+  # shared by the Android apps (its apps/mobile/ci/android-build.Dockerfile).
+  ANDROID_BUILD_IMAGE: ${NEXUS_PRIVATE_REPOSITORY}/fitness-coach-android-build:v1.0.0
 
 workflow:
   rules:
@@ -148,3 +153,54 @@ deploy_production:
   resource_group: deploy-production
   script:
     - bash scripts/ci/deploy.sh production
+
+# The Android app. Both jobs are independent of the web app's deployment.
+.android:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - apps/mobile/app.json
+    # "Run pipeline" in GitLab, for example after a build that failed
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+android_release_build:
+  extends: .android
+  stage: publish
+  needs: []
+  image: $ANDROID_BUILD_IMAGE
+  # Only this environment has the signing key.
+  environment:
+    name: android-signing
+    action: prepare
+  variables:
+    GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  before_script:
+    - test -n "${ANDROID_KEYSTORE_BASE64:?Set the protected Android signing variables}"
+    - cd apps/mobile
+    - pnpm install --frozen-lockfile
+  script:
+    - pnpm typecheck
+    - pnpm test
+    - scripts/build-release-apk.sh
+  artifacts:
+    name: android-release-${CI_COMMIT_SHORT_SHA}
+    paths:
+      - apps/mobile/dist/plandera-*.apk
+    expire_in: 1 week
+
+# The runner gives every job OPEN_APP_STORE_UPLOAD_TOKEN.
+publish_open_app_store:
+  extends: .android
+  stage: deploy
+  needs:
+    - job: android_release_build
+      artifacts: true
+  image:
+    name: ${NEXUS_PUBLIC_REPOSITORY}/library/node:22-bookworm
+    entrypoint: [""]
+  environment:
+    name: open-app-store
+    deployment_tier: other
+  resource_group: open-app-store
+  script:
+    - node apps/mobile/scripts/publish-release-apk.mjs
